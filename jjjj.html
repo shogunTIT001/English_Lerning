@@ -1,0 +1,2076 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rhythm Video & Audio Sync Studio v7</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+    }
+
+    body {
+      background: #0d0d12;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Overlay บังคับอัปโหลดเพลงเริ่มต้น */
+    #startupOverlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 10, 15, 0.96);
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 18px;
+      text-align: center;
+      padding: 20px;
+    }
+
+    #startupOverlay h1 {
+      font-size: 28px;
+      color: #3a86ff;
+    }
+
+    #startupOverlay p {
+      color: #aaa;
+      max-width: 480px;
+      line-height: 1.5;
+    }
+
+    .big-upload-btn {
+      background: linear-gradient(135deg, #3a86ff, #8338ec);
+      color: #fff;
+      border: none;
+      padding: 14px 28px;
+      font-size: 16px;
+      font-weight: bold;
+      border-radius: 10px;
+      cursor: pointer;
+      box-shadow: 0 4px 20px rgba(58, 134, 255, 0.4);
+      transition: 0.2s;
+    }
+
+    .big-upload-btn:hover {
+      transform: scale(1.05);
+    }
+
+    /* แถบเครื่องมือด้านบน */
+    header {
+      background: #181822;
+      padding: 8px 14px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      border-bottom: 1px solid #2c2c3d;
+      flex-wrap: wrap;
+      z-index: 20;
+    }
+
+    button,
+    input[type="number"],
+    select {
+      background: #282838;
+      color: #fff;
+      border: 1px solid #404055;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+
+    button:hover {
+      background: #3b3b52;
+    }
+
+    button.primary {
+      background: #3a86ff;
+      border-color: #3a86ff;
+      font-weight: bold;
+    }
+
+    button.auto-drum {
+      background: linear-gradient(135deg, #8338ec, #ff006e);
+      border-color: #ff006e;
+      color: #fff;
+      font-weight: bold;
+    }
+
+    button.auto-drum:hover {
+      filter: brightness(1.15);
+    }
+
+    button.auto-drum:disabled {
+      opacity: 0.5;
+      cursor: wait;
+    }
+
+    button.danger {
+      background: #ef4444;
+      border-color: #ef4444;
+      font-weight: bold;
+    }
+
+    button.export-html {
+      background: #10b981;
+      border-color: #10b981;
+      color: #000;
+      font-weight: bold;
+    }
+
+    button.export-vid {
+      background: #f59e0b;
+      border-color: #f59e0b;
+      color: #000;
+      font-weight: bold;
+    }
+
+    button.export-vid.recording {
+      background: #ef4444;
+      border-color: #ef4444;
+      color: #fff;
+      animation: pulse 1s infinite;
+    }
+
+    button.active-snap {
+      background: #ff006e;
+      border-color: #ff006e;
+      font-weight: bold;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+
+    .ctrl-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #12121a;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid #282836;
+    }
+
+    .ctrl-box label {
+      font-size: 11px;
+      color: #aaa;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .ctrl-box input[type="range"] {
+      width: 60px;
+      accent-color: #ff006e;
+      cursor: pointer;
+    }
+
+    .val-badge {
+      color: #ffbe0b;
+      font-weight: bold;
+      font-family: monospace;
+      min-width: 28px;
+      text-align: right;
+    }
+
+    /* พื้นที่ทำงานตรงกลาง: Sidebar ซ้าย + จอ Canvas กลาง */
+    .workspace {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* Sidebar ซ้าย: Video Gallery */
+    aside {
+      width: 240px;
+      background: #14141d;
+      border-right: 1px solid #2c2c3d;
+      display: flex;
+      flex-direction: column;
+      padding: 10px;
+      gap: 10px;
+    }
+
+    .gallery-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: bold;
+      color: #ddd;
+    }
+
+    .gallery-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-right: 4px;
+    }
+
+    .gallery-item {
+      position: relative;
+      background: #1e1e2a;
+      border: 2px solid #333;
+      border-radius: 8px;
+      padding: 6px;
+      cursor: pointer;
+      transition: 0.15s;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .gallery-item:hover {
+      border-color: #666;
+    }
+
+    .gallery-item.selected {
+      border-color: #ff006e;
+      box-shadow: 0 0 12px rgba(255, 0, 110, 0.45);
+      background: #261926;
+    }
+
+    .gallery-item video {
+      width: 100%;
+      height: 90px;
+      object-fit: cover;
+      border-radius: 4px;
+      background: #000;
+      pointer-events: none;
+    }
+
+    .gallery-item-name {
+      font-size: 11px;
+      color: #ccc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding-right: 18px;
+    }
+
+    .del-gallery-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 22px;
+      height: 22px;
+      background: rgba(239, 68, 68, 0.9);
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 5;
+    }
+
+    .del-gallery-btn:hover {
+      background: #dc2626;
+      transform: scale(1.1);
+    }
+
+    /* จอแสดงผลหลัก (Canvas) */
+    main {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+      background: #050508;
+      overflow: hidden;
+    }
+
+    canvas#stageCanvas {
+      max-width: 100%;
+      max-height: 100%;
+      background: #000;
+      box-shadow: 0 0 30px rgba(0, 0, 0, 0.8);
+    }
+
+    .hud-overlay {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(15, 15, 22, 0.78);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1.5;
+      border: 1px solid #333;
+      pointer-events: none;
+    }
+
+    .feedback-popup {
+      position: absolute;
+      font-size: 38px;
+      font-weight: 900;
+      text-shadow: 0 4px 15px rgba(0, 0, 0, 0.9);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+
+    /* ไทม์ไลน์ 3 เลเยอร์ด้านล่าง */
+    footer {
+      height: 230px;
+      background: #15151e;
+      border-top: 2px solid #2c2c3d;
+      display: flex;
+      flex-direction: column;
+      padding: 8px 14px;
+      user-select: none;
+    }
+
+    .shortcut-bar {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #bbb;
+      margin-bottom: 6px;
+    }
+
+    .key-badge {
+      background: #2a2a3a;
+      color: #fff;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: monospace;
+      font-weight: bold;
+      border: 1px solid #555;
+    }
+
+    .rhythm-track {
+      position: relative;
+      flex: 1;
+      background: #1c1c26;
+      border-radius: 8px;
+      border: 1px solid #38384c;
+      overflow: hidden;
+      cursor: crosshair;
+    }
+
+    /* แถบไฮไลท์ท่อนพักที่มีทำนอง/เสียงร้อง (Melody/Vocal Break Zone) */
+    .break-zone {
+      position: absolute;
+      top: 0;
+      bottom: 54px;
+      background: repeating-linear-gradient(
+        45deg,
+        rgba(6, 182, 212, 0.08),
+        rgba(6, 182, 212, 0.08) 6px,
+        rgba(6, 182, 212, 0.16) 6px,
+        rgba(6, 182, 212, 0.16) 12px
+      );
+      border-left: 1px dashed rgba(6, 182, 212, 0.45);
+      border-right: 1px dashed rgba(6, 182, 212, 0.45);
+      pointer-events: none;
+      z-index: 2;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding-top: 2px;
+      font-size: 9px;
+      color: rgba(103, 232, 249, 0.85);
+      overflow: hidden;
+    }
+
+    /* แถบไฮไลท์ช่วงเงียบสนิท (Silence Zone) */
+    .break-zone.silent {
+      background: repeating-linear-gradient(
+        45deg,
+        rgba(239, 68, 68, 0.07),
+        rgba(239, 68, 68, 0.07) 6px,
+        rgba(239, 68, 68, 0.14) 6px,
+        rgba(239, 68, 68, 0.14) 12px
+      );
+      border-left: 1px dashed rgba(239, 68, 68, 0.35);
+      border-right: 1px dashed rgba(239, 68, 68, 0.35);
+      color: rgba(252, 165, 165, 0.7);
+    }
+
+    /* เลเยอร์เส้นแบ่งจังหวะ */
+    .grid-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .grid-line.major {
+      background: rgba(255, 255, 255, 0.22);
+      width: 2px;
+    }
+
+    .grid-line.sub {
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .grid-label {
+      position: absolute;
+      top: 2px;
+      left: 4px;
+      font-size: 10px;
+      color: rgba(255, 255, 255, 0.45);
+    }
+
+    /* เส้น Playhead */
+    .hit-zone {
+      position: absolute;
+      left: 140px;
+      top: 0;
+      bottom: 0;
+      width: 3px;
+      background: #ff006e;
+      box-shadow: 0 0 12px #ff006e;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .hit-zone::after {
+      content: '▼';
+      position: absolute;
+      top: -4px;
+      left: -5px;
+      color: #ff006e;
+      font-size: 12px;
+    }
+
+    /* เลเยอร์ 1: แถบ Bookmark คีย์เฟรม */
+    .layer-bookmarks {
+      position: absolute;
+      top: 18px;
+      left: 0;
+      right: 0;
+      height: 34px;
+      z-index: 12;
+      pointer-events: none;
+    }
+
+    .beat-node {
+      position: absolute;
+      top: 2px;
+      bottom: 2px;
+      width: 14px;
+      transform: translateX(-50%);
+      background: #ffbe0b;
+      border: 2px solid #fff;
+      border-radius: 4px;
+      cursor: ew-resize;
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #000;
+      font-size: 9px;
+      font-weight: bold;
+    }
+
+    /* หมุดที่ปักตามทำนอง/เสียงร้องในท่อนพัก */
+    .beat-node.vocal-node {
+      background: #06b6d4;
+      color: #000;
+    }
+
+    .beat-node:hover {
+      background: #ff006e;
+      color: #fff;
+    }
+
+    /* เลเยอร์ 2: ช่องใส่วิดีโอระหว่างคีย์เฟรม */
+    .layer-videos {
+      position: absolute;
+      top: 56px;
+      left: 0;
+      right: 0;
+      height: 64px;
+      z-index: 8;
+      pointer-events: none;
+    }
+
+    .segment-box {
+      position: absolute;
+      top: 2px;
+      bottom: 2px;
+      background: rgba(58, 134, 255, 0.14);
+      border: 1px dashed #3a86ff;
+      border-radius: 6px;
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      color: #93c5fd;
+      overflow: hidden;
+      padding: 4px;
+      text-align: center;
+    }
+
+    .segment-box.has-video {
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px solid #10b981;
+      color: #6ee7b7;
+    }
+
+    .segment-box.active-segment {
+      box-shadow: inset 0 0 14px rgba(255, 0, 110, 0.45);
+      border-color: #ff006e;
+    }
+
+    .del-seg-btn {
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      width: 18px;
+      height: 18px;
+      background: rgba(239, 68, 68, 0.9);
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: bold;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 15;
+    }
+
+    .del-seg-btn:hover {
+      background: #dc2626;
+      transform: scale(1.1);
+    }
+
+    /* เลเยอร์ 3: คลื่นเสียง (Waveform) */
+    .layer-audio {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 54px;
+      background: rgba(10, 10, 16, 0.7);
+      border-top: 1px solid #2e2e40;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    canvas#waveformCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- หน้าจอเริ่มต้นบังคับอัปโหลดเพลง -->
+  <div id="startupOverlay">
+    <h1>🎵 Rhythm Video & Audio Sync Studio v7</h1>
+    <p>เริ่มต้นด้วยการอัปโหลดไฟล์เพลงหรือเสียง (MP3, WAV, OGG) เพื่อคำนวณระยะเวลาไทม์ไลน์ทั้งหมดและวาดกราฟคลื่นเสียง</p>
+    <button class="big-upload-btn" id="startAudioBtn">📂 เลือกไฟล์เสียงเริ่มต้น</button>
+    <div style="margin-top: 10px;">
+      <button id="startLoadProjBtn">หรือ 📂 โหลดไฟล์โปรเจกต์เดิม (.json)</button>
+    </div>
+    <input type="file" id="audioInput" accept="audio/*" style="display:none;">
+    <input type="file" id="projectInput" accept=".json" style="display:none;">
+  </div>
+
+  <header>
+    <button id="playBtn" class="primary">▶ เล่น / หยุด (P)</button>
+    <button id="changeAudioBtn">🎵 เปลี่ยนเพลง</button>
+
+    <div class="ctrl-box">
+      <label>BPM:</label>
+      <input type="number" id="bpmInput" value="120" min="40" max="240" style="width: 55px;">
+    </div>
+
+    <div class="ctrl-box">
+      <label>เส้นแบ่ง:</label>
+      <button class="snap-btn" data-snap="1">1:1</button>
+      <button class="snap-btn active-snap" data-snap="2">1:2</button>
+      <button class="snap-btn" data-snap="3">1:3</button>
+      <button class="snap-btn" data-snap="4">1:4</button>
+    </div>
+
+    <div class="ctrl-box">
+      <label>Fade (วิ):</label>
+      <input type="number" id="fadeInput" value="0.25" min="0" max="2" step="0.05" style="width: 55px;">
+    </div>
+
+    <div class="ctrl-box">
+      <label>Zoom (%):</label>
+      <input type="number" id="zoomInput" value="120" min="50" max="250" step="5" style="width: 58px;">
+      <label>เวลา Zoom (วิ):
+        <input type="number" id="zoomDurationInput" value="0.4" step="0.05" min="0.05" max="5.0" style="width: 55px;">
+      </label>
+      <label>สไตล์รอยต่อ:
+        <select id="transitionStyleSelect">
+          <option value="zoom-out-settle">Zoom Out (พุ่งเข้าแล้วถอยรับจังหวะ)</option>
+          <option value="zoom-in-punch">Zoom In (ซูมเจาะเข้าตามเวลา)</option>
+          <option value="beat-bounce">Beat Bounce (เด้งกระแทก 1 ที)</option>
+          <option value="shake-impact">Bass Shake (สั่นกระแทกตามเบส)</option>
+          <option value="flash-white">White Flash (แฟลชขาววาบ + ซูม)</option>
+          <option value="spin-zoom">Tilt & Zoom (เอียงหมุนรับจังหวะ)</option>
+          <option value="whip-zoom">Whip Zoom (ซูมทะลุเข้าอย่างไว)</option>
+          <option value="slow-creep">Slow Creep (ซูมเข้าช้าๆ ตลอดช่อง)</option>
+        </select>
+      </label>
+      <label>ความเร็วเพลง (ปักหมุด):
+        <select id="audioSpeedSelect" onchange="changeAudioSpeed(this.value)">
+          <option value="1.0">1.0x (ปกติ)</option>
+          <option value="0.75">0.75x (ช้าลงนิดหน่อย)</option>
+          <option value="0.5">0.5x (สโลว์ครึ่งหนึ่ง - ปักหมุดง่าย)</option>
+          <option value="0.25">0.25x (สโลว์มาก - ท่อนรัวจัด)</option>
+        </select>
+      </label>
+    </div>
+
+    <!-- กลุ่มควบคุมการปักหมุด & Auto Marker (กลอง + ทำนอง/เสียงร้องช่วงพัก) -->
+    <button id="addBeatBtn">+ ปักหมุด (M)</button>
+    <div class="ctrl-box" title="ท่อนหลักจับเสียงกลอง | ท่อนพักจับทำนองและเสียงร้องอัตโนมัติ">
+      <button id="autoDrumBtn" class="auto-drum">⚡ Auto Marker (กลอง + ทำนอง/ร้อง)</button>
+      <label>ไวกลอง:
+        <input type="range" id="drumSensSlider" min="1.05" max="2.50" step="0.05" value="1.40">
+        <span class="val-badge" id="drumSensVal">1.40</span>
+      </label>
+      <label>ไวทำนอง/ร้อง:
+        <input type="range" id="vocalSensSlider" min="1.05" max="2.50" step="0.05" value="1.25">
+        <span class="val-badge" id="vocalSensVal">1.25</span>
+      </label>
+      <label>ท่อนพัก:
+        <input type="range" id="breakThreshSlider" min="5" max="90" step="5" value="45">
+        <span class="val-badge" id="breakThreshVal">45%</span>
+      </label>
+    </div>
+
+    <button id="assignVideoBtn">🎬 ใส่วิดีโอ (V)</button>
+    <button id="delCurrentVidBtn" class="danger">✕ ลบวิดีโอช่องนี้ (Del)</button>
+
+    <div style="flex: 1;"></div>
+    <button id="saveProjBtn">💾 เซฟโปรเจกต์ (.json)</button>
+    <button id="loadProjBtn">📂 โหลดโปรเจกต์</button>
+    <button id="exportVidBtn" class="export-vid">⏺ บันทึกวิดีโอ (.webm)</button>
+    <button id="exportHtmlBtn" class="export-html">⬇ ส่งออก HTML</button>
+  </header>
+
+  <div class="workspace">
+    <!-- Sidebar ซ้าย: คลังวิดีโอ -->
+    <aside>
+      <div class="gallery-header">
+        <span>🎞 คลังวิดีโอ (Gallery)</span>
+        <button id="addGalleryBtn" class="primary">+ เพิ่มคลิป</button>
+        <input type="file" id="galleryVideoInput" accept="video/*" multiple style="display:none;">
+      </div>
+      <div style="font-size: 11px; color: #888;">คลิกเลือกคลิปให้ขึ้นกรอบสีชมพู แล้วกด <b>V</b> เพื่อใส่ลงช่องไทม์ไลน์
+      </div>
+      <div class="gallery-list" id="galleryList"></div>
+    </aside>
+
+    <!-- จอ Canvas กลาง -->
+    <main>
+      <canvas id="stageCanvas" width="1280" height="720"></canvas>
+      <div class="hud-overlay" id="hudInfo">พร้อมใช้งาน</div>
+      <div class="feedback-popup" id="feedbackText">PERFECT!</div>
+    </main>
+  </div>
+
+  <!-- ไทม์ไลน์ด้านล่าง -->
+  <footer>
+    <div class="shortcut-bar">
+      <span>
+        <span class="key-badge">M</span> ปักจังหวะ |
+        <span class="key-badge">V</span> ใส่วิดีโอที่เลือกจาก Gallery |
+        <span class="key-badge">Del</span> ลบวิดีโอช่องปัจจุบัน |
+        <span class="key-badge">1-4</span> เส้นแบ่ง 1:1 - 1:4 |
+        <span class="key-badge">← / →</span> เลื่อนทีละช่อง
+      </span>
+      <span>หมุดเหลือง = กลอง | หมุดฟ้า = ทำนอง/เสียงร้อง (ท่อนพัก) | กด <span class="key-badge">Spacebar</span> ทดสอบจังหวะ</span>
+    </div>
+    <div class="rhythm-track" id="rhythmTrack">
+      <div class="hit-zone"></div>
+      <div class="layer-bookmarks" id="layerBookmarks"></div>
+      <div class="layer-videos" id="layerVideos"></div>
+      <div class="layer-audio"><canvas id="waveformCanvas"></canvas></div>
+    </div>
+  </footer>
+
+  <script>
+    // องค์ประกอบ DOM
+    const startupOverlay = document.getElementById('startupOverlay');
+    const audioInput = document.getElementById('audioInput');
+    const projectInput = document.getElementById('projectInput');
+    const galleryVideoInput = document.getElementById('galleryVideoInput');
+    const galleryList = document.getElementById('galleryList');
+    const stageCanvas = document.getElementById('stageCanvas');
+    const ctx = stageCanvas.getContext('2d', { alpha: false });
+    const waveformCanvas = document.getElementById('waveformCanvas');
+    const wfCtx = waveformCanvas.getContext('2d');
+    const rhythmTrack = document.getElementById('rhythmTrack');
+    const layerBookmarks = document.getElementById('layerBookmarks');
+    const layerVideos = document.getElementById('layerVideos');
+    const hudInfo = document.getElementById('hudInfo');
+    const feedbackText = document.getElementById('feedbackText');
+
+    // ตัวแปรระบบเสียงและเวลา
+    const audioEl = new Audio();
+    audioEl.crossOrigin = "anonymous";
+    let audioDataUrl = "";
+    let audioDuration = 10;
+    let decodedAudioBuffer = null;
+    let waveformPeaks = [];
+    let breakSegments = []; // [{ start, end, hasVocal }]
+    let vocalBeatTimes = new Set(); // เก็บเวลาของหมุดที่เกิดจากเสียงร้อง/ทำนอง เพื่อไฮไลท์สีฟ้า
+
+    // ตัวแปรโปรเจกต์
+    let bpm = 120;
+    let snapDivisor = 2;
+    let fadeDuration = 0.25;
+    let zoomPercent = 120;
+    let gameTime = 0;
+    let isPlaying = false;
+    let lastFrameTime = 0;
+    let score = 0;
+    let currentAudioSpeed = 1.0;
+
+    // คลังวิดีโอ (Pre-loaded Pool) และข้อมูลไทม์ไลน์
+    let galleryVideos = [];
+    let selectedGalleryId = null;
+    let beats = [0.0, 2.0, 4.0];
+    let segmentAssignments = {};
+
+    // สถานะตัวเล่นวิดีโอสำหรับ Crossfade & Zoom In
+    let activeSegIndex = -1;
+    let prevVideoEl = null;
+    let currVideoEl = null;
+    let transitionStartTime = -999;
+
+    const PIXELS_PER_SECOND = 160;
+    const HIT_ZONE_X = 140;
+
+    // อัปเดตตัวเลขข้าง Slider Auto Marker
+    const drumSensSlider = document.getElementById('drumSensSlider');
+    const drumSensVal = document.getElementById('drumSensVal');
+    const vocalSensSlider = document.getElementById('vocalSensSlider');
+    const vocalSensVal = document.getElementById('vocalSensVal');
+    const breakThreshSlider = document.getElementById('breakThreshSlider');
+    const breakThreshVal = document.getElementById('breakThreshVal');
+
+    drumSensSlider.addEventListener('input', () => {
+      drumSensVal.textContent = parseFloat(drumSensSlider.value).toFixed(2);
+    });
+    vocalSensSlider.addEventListener('input', () => {
+      vocalSensVal.textContent = parseFloat(vocalSensSlider.value).toFixed(2);
+    });
+    breakThreshSlider.addEventListener('input', () => {
+      breakThreshVal.textContent = `${breakThreshSlider.value}%`;
+    });
+
+    // ตัวช่วยอ่านไฟล์เป็น DataURL แบบปลอดภัย
+    function readFileAsDataURL(file) {
+      return new Promise((resolve, reject) => {
+        if (!(file instanceof Blob)) return reject(new Error("Invalid file object"));
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // 1. การนำเข้าไฟล์เสียงเริ่มต้นและสร้างกราฟคลื่นเสียง
+    document.getElementById('startAudioBtn').onclick = () => audioInput.click();
+    document.getElementById('changeAudioBtn').onclick = () => audioInput.click();
+
+    audioInput.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const dataUrl = await readFileAsDataURL(file);
+        await loadAudioFromDataUrl(dataUrl);
+        startupOverlay.style.display = 'none';
+      } catch (err) {
+        alert("ไม่สามารถโหลดไฟล์เสียงได้: " + err.message);
+      }
+      e.target.value = '';
+    });
+
+    function changeAudioSpeed(speedVal) {
+      currentAudioSpeed = parseFloat(speedVal) || 1.0;
+      if (audioEl) {
+        audioEl.playbackRate = currentAudioSpeed;
+        if ('preservesPitch' in audioEl) {
+          audioEl.preservesPitch = true;
+        }
+      }
+    }
+
+    async function loadAudioFromDataUrl(dataUrl) {
+      audioDataUrl = dataUrl;
+      audioEl.src = dataUrl;
+      await new Promise((res) => {
+        audioEl.onloadedmetadata = () => res();
+      });
+
+      audioEl.playbackRate = currentAudioSpeed;
+      if ('preservesPitch' in audioEl) audioEl.preservesPitch = true;
+
+      audioDuration = audioEl.duration || 10;
+      gameTime = 0;
+      breakSegments = [];
+      vocalBeatTimes.clear();
+
+      try {
+        const resp = await fetch(dataUrl);
+        const arrayBuf = await resp.arrayBuffer();
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        decodedAudioBuffer = await audioCtx.decodeAudioData(arrayBuf);
+        const rawData = decodedAudioBuffer.getChannelData(0);
+        const samples = Math.max(200, Math.floor(audioDuration * 40));
+        const blockSize = Math.floor(rawData.length / samples);
+        waveformPeaks = [];
+        for (let i = 0; i < samples; i++) {
+          let sum = 0;
+          for (let j = 0; j < blockSize; j++) {
+            sum += Math.abs(rawData[i * blockSize + j] || 0);
+          }
+          waveformPeaks.push(sum / blockSize);
+        }
+        const maxPeak = Math.max(...waveformPeaks, 0.01);
+        waveformPeaks = waveformPeaks.map(p => p / maxPeak);
+      } catch (e) {
+        decodedAudioBuffer = null;
+        waveformPeaks = new Array(200).fill(0.3);
+      }
+
+      if (beats.length === 0) beats = [0, Math.min(2, audioDuration)];
+      renderTimeline();
+    }
+
+    // =========================================================================
+    // ฟีเจอร์: Hybrid Auto Marker (จับเสียงกลองท่อนหลัก + จับทำนอง/เสียงร้องในท่อนพัก)
+    // =========================================================================
+    document.getElementById('autoDrumBtn').addEventListener('click', runHybridAutoDetection);
+
+    async function runHybridAutoDetection() {
+      if (!decodedAudioBuffer) {
+        alert("กรุณาอัปโหลดไฟล์เพลงก่อนใช้งาน Auto Marker ครับ");
+        return;
+      }
+
+      const btn = document.getElementById('autoDrumBtn');
+      const originalText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "⏳ กำลังแยกย่านเสียงกลอง & ทำนอง/ร้อง...";
+
+      try {
+        const drumSens = parseFloat(drumSensSlider.value) || 1.40;
+        const vocalSens = parseFloat(vocalSensSlider.value) || 1.25;
+        const breakThresholdRatio = (parseFloat(breakThreshSlider.value) || 45) / 100;
+
+        const sampleRate = decodedAudioBuffer.sampleRate;
+        const length = decodedAudioBuffer.length;
+
+        // -----------------------------------------------------------------
+        // ขั้นตอนที่ 1: แยกย่านเสียง 2 แชนเนลพร้อมกันด้วย OfflineAudioContext
+        //   1A) ย่านกลอง/เบส (Drum/Kick: 60Hz - 150Hz)
+        //   1B) ย่านเสียงร้อง/ทำนองดนตรี (Vocal/Melody: 220Hz - 3800Hz)
+        // -----------------------------------------------------------------
+        const [drumData, vocalData] = await Promise.all([
+          renderFilteredChannel(decodedAudioBuffer, (ctx, src) => {
+            const bp = ctx.createBiquadFilter();
+            bp.type = "bandpass";
+            bp.frequency.value = 95;
+            bp.Q.value = 1.1;
+
+            const lp = ctx.createBiquadFilter();
+            lp.type = "lowpass";
+            lp.frequency.value = 150;
+            lp.Q.value = 0.7;
+
+            src.connect(bp);
+            bp.connect(lp);
+            return lp;
+          }),
+          renderFilteredChannel(decodedAudioBuffer, (ctx, src) => {
+            // ครอบคลุมตั้งแต่โน้ตต่ำของเปียโน/กีตาร์/เสียงร้อง (220Hz) จนถึงเสียงร้องหลัก (3800Hz)
+            const hp = ctx.createBiquadFilter();
+            hp.type = "highpass";
+            hp.frequency.value = 220;
+            hp.Q.value = 0.7;
+
+            const peak = ctx.createBiquadFilter();
+            peak.type = "peaking";
+            peak.frequency.value = 1400;
+            peak.Q.value = 0.9;
+            peak.gain.value = 7.0;
+
+            const lp = ctx.createBiquadFilter();
+            lp.type = "lowpass";
+            lp.frequency.value = 3800;
+            lp.Q.value = 0.7;
+
+            src.connect(hp);
+            hp.connect(peak);
+            peak.connect(lp);
+            return lp;
+          })
+        ]);
+
+        // -----------------------------------------------------------------
+        // ขั้นตอนที่ 2: ตรวจจับท่อนพักของเพลง (Break Detection) และเช็กเสียงร้อง/ทำนอง
+        // -----------------------------------------------------------------
+        let totalDrumSq = 0;
+        let totalVocalSq = 0;
+        for (let i = 0; i < length; i++) {
+          totalDrumSq += drumData[i] * drumData[i];
+          totalVocalSq += vocalData[i] * vocalData[i];
+        }
+        const globalDrumRms = Math.sqrt(totalDrumSq / Math.max(1, length));
+        const globalVocalRms = Math.sqrt(totalVocalSq / Math.max(1, length));
+
+        // ช่วงไหนที่พลังงานกลองต่ำกว่าเกณฑ์ = เข้าสู่ท่อนพัก
+        const drumBreakLimit = globalDrumRms * breakThresholdRatio;
+        // ปรับเกณฑ์ตรวจพบทำนอง/เสียงร้องให้ไวขึ้น (8% ของค่าเฉลี่ย) เพื่อจับท่อนร้องเบาๆ หรือเปียโนคลอได้
+        const vocalPresenceLimit = globalVocalRms * 0.08;
+
+        const chunkSec = 0.35;
+        const chunkSamples = Math.floor(sampleRate * chunkSec);
+        const numChunks = Math.ceil(length / chunkSamples);
+        const chunkMode = new Array(numChunks).fill('drum'); // 'drum' | 'vocal_break' | 'silence'
+
+        breakSegments = [];
+        let curSeg = null;
+
+        for (let c = 0; c < numChunks; c++) {
+          const sIdx = c * chunkSamples;
+          const eIdx = Math.min(length, sIdx + chunkSamples);
+          const count = Math.max(1, eIdx - sIdx);
+
+          let dSq = 0;
+          let vSq = 0;
+          for (let i = sIdx; i < eIdx; i++) {
+            dSq += drumData[i] * drumData[i];
+            vSq += vocalData[i] * vocalData[i];
+          }
+          const cDrumRms = Math.sqrt(dSq / count);
+          const cVocalRms = Math.sqrt(vSq / count);
+
+          let mode = 'drum';
+          if (cDrumRms < drumBreakLimit) {
+            if (cVocalRms >= vocalPresenceLimit) {
+              mode = 'vocal_break'; // ท่อนพักที่มีทำนองหรือเสียงร้อง -> ปักตามทำนอง/ร้อง!
+            } else {
+              mode = 'silence'; // เงียบสนิท -> ข้าม
+            }
+          }
+          chunkMode[c] = mode;
+
+          const tStart = c * chunkSec;
+          if (mode !== 'drum') {
+            const hasVocal = (mode === 'vocal_break');
+            if (!curSeg || curSeg.hasVocal !== hasVocal) {
+              if (curSeg) {
+                curSeg.end = tStart;
+                breakSegments.push(curSeg);
+              }
+              curSeg = { start: tStart, end: audioDuration, hasVocal };
+            }
+          } else if (curSeg) {
+            curSeg.end = tStart;
+            breakSegments.push(curSeg);
+            curSeg = null;
+          }
+        }
+        if (curSeg) {
+          curSeg.end = audioDuration;
+          breakSegments.push(curSeg);
+        }
+
+        // -----------------------------------------------------------------
+        // ขั้นตอนที่ 3: สร้าง Envelope และจับจังหวะ Onset แบบสลับโหมดอัตโนมัติ
+        // -----------------------------------------------------------------
+        const envStepSec = 0.01; // หน้าต่างละ 10ms
+        const envStepSamples = Math.max(1, Math.floor(sampleRate * envStepSec));
+        const numEnv = Math.floor(length / envStepSamples);
+
+        const drumEnv = new Float32Array(numEnv);
+        const vocalEnv = new Float32Array(numEnv);
+        let maxDrumEnv = 0;
+        let maxVocalEnv = 0;
+
+        for (let e = 0; e < numEnv; e++) {
+          const sIdx = e * envStepSamples;
+          const eIdx = Math.min(length, sIdx + envStepSamples);
+          let dPeak = 0;
+          let vRmsSum = 0;
+          for (let i = sIdx; i < eIdx; i++) {
+            const dAbs = Math.abs(drumData[i]);
+            if (dAbs > dPeak) dPeak = dAbs;
+            vRmsSum += vocalData[i] * vocalData[i];
+          }
+          drumEnv[e] = dPeak;
+          const vRms = Math.sqrt(vRmsSum / Math.max(1, eIdx - sIdx));
+          vocalEnv[e] = vRms;
+
+          if (dPeak > maxDrumEnv) maxDrumEnv = dPeak;
+          if (vRms > maxVocalEnv) maxVocalEnv = vRms;
+        }
+
+        // คำนวณ Onset Flux (จุดเริ่มขึ้นคำร้องใหม่ / เปลี่ยนโน้ตทำนอง) เทียบย้อนหลัง 30ms
+        const vocalOnsetFlux = new Float32Array(numEnv);
+        for (let e = 3; e < numEnv; e++) {
+          const diff = vocalEnv[e] - vocalEnv[e - 3];
+          vocalOnsetFlux[e] = diff > 0 ? diff : 0;
+        }
+
+        const snapStep = getSnapStep();
+        const drumCooldownSec = Math.max(0.08, snapStep * 0.85);
+        const vocalCooldownSec = Math.max(0.14, snapStep * 0.90);
+
+        const drumWindowFrames = Math.floor(0.4 / envStepSec);
+        const vocalWindowFrames = Math.floor(0.55 / envStepSec);
+
+        const minDrumFloor = maxDrumEnv * 0.08;
+        // ใช้เกณฑ์ขั้นต่ำที่ยืดหยุ่นสำหรับท่อนพักที่ร้อง/เล่นทำนองเบาๆ
+        const minVocalFloor = Math.max(maxVocalEnv * 0.025, globalVocalRms * 0.06);
+
+        const detectedBeats = [];
+        vocalBeatTimes.clear();
+        let lastBeatTime = -999;
+
+        for (let e = 3; e < numEnv - 1; e++) {
+          const t = e * envStepSec;
+          const chunkIdx = Math.min(numChunks - 1, Math.floor(t / chunkSec));
+          const mode = chunkMode[chunkIdx];
+
+          if (mode === 'silence') continue;
+
+          if (mode === 'drum') {
+            // --- โหมด A: จับหัวกลอง (Drum Kick Onset) ---
+            if (t - lastBeatTime < drumCooldownSec) continue;
+
+            const currVal = drumEnv[e];
+            if (currVal < minDrumFloor || currVal < drumEnv[e - 1] || currVal < drumEnv[e + 1]) {
+              continue;
+            }
+
+            const wStart = Math.max(0, e - drumWindowFrames);
+            const wEnd = Math.min(numEnv - 1, e + drumWindowFrames);
+            let sum = 0;
+            for (let w = wStart; w <= wEnd; w++) sum += drumEnv[w];
+            const localAvg = sum / (wEnd - wStart + 1);
+
+            if (currVal > localAvg * drumSens) {
+              const snappedT = snapTime(t);
+              if (snappedT - lastBeatTime >= drumCooldownSec * 0.8) {
+                if (!detectedBeats.some(b => Math.abs(b - snappedT) < 0.02)) {
+                  detectedBeats.push(snappedT);
+                  lastBeatTime = snappedT;
+                }
+              }
+            }
+          } else if (mode === 'vocal_break') {
+            // --- โหมด B: ท่อนพักที่มีทำนองหรือเสียงร้อง (Vocal / Melody Onset) ---
+            if (t - lastBeatTime < vocalCooldownSec) continue;
+
+            const currEnv = vocalEnv[e];
+            const currFlux = vocalOnsetFlux[e];
+            if (currEnv < minVocalFloor) continue;
+
+            // ตรวจสอบว่าเป็นยอดของการขึ้นคำร้องหรือเปลี่ยนโน้ตดนตรี
+            if (currFlux < vocalOnsetFlux[e - 1] || currFlux < vocalOnsetFlux[e + 1]) {
+              continue;
+            }
+
+            const wStart = Math.max(0, e - vocalWindowFrames);
+            const wEnd = Math.min(numEnv - 1, e + vocalWindowFrames);
+            let fluxSum = 0;
+            for (let w = wStart; w <= wEnd; w++) fluxSum += vocalOnsetFlux[w];
+            const localFluxAvg = fluxSum / (wEnd - wStart + 1);
+
+            if (currFlux > localFluxAvg * vocalSens && currFlux > minVocalFloor * 0.15) {
+              const snappedT = snapTime(t);
+              if (snappedT - lastBeatTime >= vocalCooldownSec * 0.8) {
+                if (!detectedBeats.some(b => Math.abs(b - snappedT) < 0.02)) {
+                  detectedBeats.push(snappedT);
+                  vocalBeatTimes.add(snappedT);
+                  lastBeatTime = snappedT;
+                }
+              }
+            }
+          }
+        }
+
+        if (detectedBeats.length === 0) {
+          alert("ไม่พบจังหวะที่ชัดเจน ลองลดค่า 'ไวกลอง' หรือ 'ไวทำนอง/ร้อง' ลงครับ");
+          return;
+        }
+
+        beats = detectedBeats.sort((a, b) => a - b);
+        segmentAssignments = {};
+        activeSegIndex = -1;
+        currVideoEl = null;
+
+        renderTimeline();
+        const vocalCount = vocalBeatTimes.size;
+        const drumCount = beats.length - vocalCount;
+        showFeedback(`ปักหมุดสำเร็จ! กลอง ${drumCount} | ทำนอง/ร้อง ${vocalCount}`, '#10b981');
+      } catch (err) {
+        console.error(err);
+        alert("เกิดข้อผิดพลาดในการวิเคราะห์เสียง: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = originalText;
+      }
+    }
+
+    // ฟังก์ชันช่วยประมวลผลฟิลเตอร์แบบ OfflineAudioContext
+    async function renderFilteredChannel(audioBuffer, setupNodesCallback) {
+      const offlineCtx = new OfflineAudioContext(1, audioBuffer.length, audioBuffer.sampleRate);
+      const source = offlineCtx.createBufferSource();
+      source.buffer = audioBuffer;
+      const lastNode = setupNodesCallback(offlineCtx, source);
+      lastNode.connect(offlineCtx.destination);
+      source.start(0);
+      const rendered = await offlineCtx.startRendering();
+      return rendered.getChannelData(0);
+    }
+
+    // 2. การจัดการคลังวิดีโอ (Gallery & Pre-loading Pool)
+    document.getElementById('addGalleryBtn').onclick = () => galleryVideoInput.click();
+
+    galleryVideoInput.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      for (const file of files) {
+        try {
+          const dataUrl = await readFileAsDataURL(file);
+          const id = 'vid_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+          const vidEl = createPreloadedVideo(dataUrl);
+          galleryVideos.push({ id, name: file.name, dataUrl, videoEl: vidEl });
+          if (!selectedGalleryId) selectedGalleryId = id;
+        } catch (err) {
+          console.error("Error loading video:", err);
+        }
+      }
+      renderGallery();
+      e.target.value = '';
+    });
+
+    function createPreloadedVideo(src) {
+      const v = document.createElement('video');
+      v.src = src;
+      v.muted = true;
+      v.playsInline = true;
+      v.preload = 'auto';
+      v.load();
+      return v;
+    }
+
+    function renderGallery() {
+      galleryList.innerHTML = '';
+      galleryVideos.forEach(item => {
+        const card = document.createElement('div');
+        card.className = `gallery-item ${item.id === selectedGalleryId ? 'selected' : ''}`;
+        card.onclick = () => {
+          selectedGalleryId = item.id;
+          renderGallery();
+        };
+
+        const thumb = document.createElement('video');
+        thumb.src = item.dataUrl;
+        thumb.muted = true;
+        thumb.currentTime = 0.1;
+
+        const nameEl = document.createElement('div');
+        nameEl.className = 'gallery-item-name';
+        nameEl.textContent = item.name;
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'del-gallery-btn';
+        delBtn.textContent = '✕';
+        delBtn.title = 'ลบคลิปออกจากคลัง';
+        delBtn.onclick = (e) => {
+          e.stopPropagation();
+          deleteGalleryVideo(item.id);
+        };
+
+        card.appendChild(delBtn);
+        card.appendChild(thumb);
+        card.appendChild(nameEl);
+        galleryList.appendChild(card);
+      });
+    }
+
+    function deleteGalleryVideo(id) {
+      const idx = galleryVideos.findIndex(v => v.id === id);
+      if (idx !== -1) {
+        galleryVideos[idx].videoEl.pause();
+        galleryVideos[idx].videoEl.removeAttribute('src');
+        galleryVideos.splice(idx, 1);
+      }
+      for (const segKey of Object.keys(segmentAssignments)) {
+        if (segmentAssignments[segKey] === id) {
+          delete segmentAssignments[segKey];
+        }
+      }
+      if (selectedGalleryId === id) {
+        selectedGalleryId = galleryVideos.length > 0 ? galleryVideos[0].id : null;
+      }
+      activeSegIndex = -1;
+      currVideoEl = null;
+      renderGallery();
+      renderTimeline();
+    }
+
+    // 3. การคำนวณจังหวะและ Snap Grid
+    function getBeatDuration() { return 60 / bpm; }
+    function getSnapStep() { return getBeatDuration() / snapDivisor; }
+    function snapTime(t) {
+      const step = getSnapStep();
+      const snapped = Math.round(t / step) * step;
+      return Math.max(0, Math.min(audioDuration, Number(snapped.toFixed(3))));
+    }
+
+    document.getElementById('bpmInput').addEventListener('change', (e) => {
+      bpm = Math.max(40, Math.min(240, Number(e.target.value) || 120));
+      renderTimeline();
+    });
+    document.getElementById('fadeInput').addEventListener('change', (e) => {
+      fadeDuration = Math.max(0, Math.min(2, Number(e.target.value) || 0));
+    });
+    document.getElementById('zoomInput').addEventListener('change', (e) => {
+      zoomPercent = Math.max(50, Math.min(250, Number(e.target.value) || 100));
+    });
+
+    function setSnap(val) {
+      snapDivisor = val;
+      document.querySelectorAll('.snap-btn').forEach(b => b.classList.toggle('active-snap', Number(b.dataset.snap) === val));
+      renderTimeline();
+    }
+    document.querySelectorAll('.snap-btn').forEach(b => b.onclick = () => setSnap(Number(b.dataset.snap)));
+
+    // ปักมาร์กเกอร์ (M)
+    function addMarkerAtCurrentTime() {
+      const t = snapTime(gameTime);
+      if (!beats.some(b => Math.abs(b - t) < 0.01)) {
+        beats.push(t);
+        beats.sort((a, b) => a - b);
+        showFeedback(`ปักหมุด ${t.toFixed(2)}s`, '#ffbe0b');
+        renderTimeline();
+      }
+    }
+    document.getElementById('addBeatBtn').onclick = addMarkerAtCurrentTime;
+
+    function getCurrentSegmentIndex() {
+      for (let i = 0; i < beats.length - 1; i++) {
+        if (gameTime >= beats[i] - 0.005 && gameTime < beats[i + 1]) return i;
+      }
+      return -1;
+    }
+
+    function assignSelectedVideoToCurrentSegment() {
+      const segIdx = getCurrentSegmentIndex();
+      if (segIdx === -1) {
+        alert('กรุณาเลื่อนเส้นสีชมพูให้อยู่ภายใน "ช่องว่างระหว่างคีย์เฟรม" ก่อนกด V ครับ');
+        return;
+      }
+      if (!selectedGalleryId) {
+        alert('กรุณาเพิ่มและคลิกเลือกคลิปใน Gallery ด้านซ้ายก่อนครับ');
+        return;
+      }
+      segmentAssignments[segIdx] = selectedGalleryId;
+      activeSegIndex = -1;
+      renderTimeline();
+      showFeedback('ใส่วิดีโอสำเร็จ!', '#10b981');
+    }
+    document.getElementById('assignVideoBtn').onclick = assignSelectedVideoToCurrentSegment;
+
+    function deleteCurrentSegmentVideo() {
+      const segIdx = getCurrentSegmentIndex();
+      if (segIdx !== -1 && segmentAssignments[segIdx]) {
+        delete segmentAssignments[segIdx];
+        activeSegIndex = -1;
+        currVideoEl = null;
+        renderTimeline();
+        showFeedback('ลบวิดีโอช่องนี้แล้ว', '#ef4444');
+      }
+    }
+    document.getElementById('delCurrentVidBtn').onclick = deleteCurrentSegmentVideo;
+
+    // 4. ระบบเล่น / หยุด และเรนเดอร์ Canvas พร้อม Zoom In + Crossfade
+    let animFrameId = null;
+
+    function togglePlay() {
+      isPlaying = !isPlaying;
+      if (isPlaying) {
+        if (gameTime >= audioDuration) gameTime = 0;
+
+        audioEl.playbackRate = currentAudioSpeed;
+        if ('preservesPitch' in audioEl) audioEl.preservesPitch = true;
+
+        audioEl.currentTime = gameTime;
+        audioEl.play().catch(() => {});
+
+        if (animFrameId) cancelAnimationFrame(animFrameId);
+        lastFrameTime = performance.now();
+        animFrameId = requestAnimationFrame(mainLoop);
+      } else {
+        audioEl.pause();
+        if (currVideoEl) currVideoEl.pause();
+        if (prevVideoEl) prevVideoEl.pause();
+        if (animFrameId) cancelAnimationFrame(animFrameId);
+      }
+    }
+
+    document.getElementById('playBtn').onclick = togglePlay;
+
+    function mainLoop(now) {
+      if (!isPlaying) return;
+
+      if (!audioEl.paused) {
+        gameTime = audioEl.currentTime;
+      } else {
+        gameTime += ((now - lastFrameTime) / 1000) * currentAudioSpeed;
+      }
+      lastFrameTime = now;
+
+      if (gameTime >= audioDuration) {
+        gameTime = audioDuration;
+        isPlaying = false;
+        audioEl.pause();
+        if (currVideoEl) currVideoEl.pause();
+        if (isRecordingVideo) stopVideoRecording();
+      }
+
+      updateVideoEngine();
+      renderStage();
+      renderTimeline();
+
+      if (isPlaying) {
+        animFrameId = requestAnimationFrame(mainLoop);
+      }
+    }
+
+    let preseekedSegIndex = -1;
+    function updateVideoEngine() {
+      const segIdx = getCurrentSegmentIndex();
+      let speedText = 'ไม่มีวิดีโอ';
+
+      if (segIdx !== -1 && segmentAssignments[segIdx]) {
+        const vidObj = galleryVideos.find(v => v.id === segmentAssignments[segIdx]);
+        if (vidObj) {
+          const vEl = vidObj.videoEl;
+          const startT = beats[segIdx];
+          const endT = beats[segIdx + 1];
+          const interval = Math.max(0.05, endT - startT);
+          const progress = Math.max(0, Math.min(1, (gameTime - startT) / interval));
+
+          if (activeSegIndex !== segIdx) {
+            if (currVideoEl && currVideoEl !== vEl && !currVideoEl.paused) {
+              currVideoEl.pause();
+            }
+
+            prevVideoEl = currVideoEl;
+            currVideoEl = vEl;
+            activeSegIndex = segIdx;
+            transitionStartTime = gameTime;
+            preseekedSegIndex = -1;
+
+            const targetStartT = currVideoEl.duration ? (progress * currVideoEl.duration) : 0;
+            if (Math.abs(currVideoEl.currentTime - targetStartT) > 0.08) {
+              currVideoEl.currentTime = targetStartT;
+            }
+
+            if (isPlaying && currVideoEl.paused) {
+              currVideoEl.play().catch(() => {});
+            }
+          }
+
+          const nextSegIdx = segIdx + 1;
+          const realTimeToNext = (endT - gameTime) / (currentAudioSpeed || 1.0);
+          if (realTimeToNext <= 0.25 && preseekedSegIndex !== nextSegIdx && segmentAssignments[nextSegIdx]) {
+            const nextVidObj = galleryVideos.find(v => v.id === segmentAssignments[nextSegIdx]);
+            if (nextVidObj && nextVidObj.videoEl !== currVideoEl) {
+              const nextEl = nextVidObj.videoEl;
+              if (nextEl.currentTime > 0.05) {
+                nextEl.currentTime = 0;
+              }
+              preseekedSegIndex = nextSegIdx;
+            }
+          }
+
+          if (currVideoEl.duration && !isNaN(currVideoEl.duration)) {
+            const audioSpeed = (typeof currentAudioSpeed !== 'undefined') ? currentAudioSpeed : 1.0;
+            let targetRate = (currVideoEl.duration / interval) * audioSpeed;
+            targetRate = Math.max(0.1, Math.min(3.0, targetRate));
+
+            if (Math.abs(currVideoEl.playbackRate - targetRate) > 0.04) {
+              currVideoEl.playbackRate = targetRate;
+            }
+            speedText = `${targetRate.toFixed(2)}x (${interval.toFixed(2)}s)`;
+
+            if ((interval / audioSpeed) >= 0.4) {
+              const expectedT = progress * currVideoEl.duration;
+              if (Math.abs(currVideoEl.currentTime - expectedT) > 0.5) {
+                currVideoEl.currentTime = expectedT;
+              }
+            }
+          }
+        }
+      } else {
+        if (activeSegIndex !== -1) {
+          if (currVideoEl && !currVideoEl.paused) currVideoEl.pause();
+          prevVideoEl = currVideoEl;
+          currVideoEl = null;
+          activeSegIndex = -1;
+          transitionStartTime = gameTime;
+        }
+      }
+
+      const displayAudioSpeed = (typeof currentAudioSpeed !== 'undefined') ? currentAudioSpeed : 1.0;
+      hudInfo.innerHTML = `เวลา: ${gameTime.toFixed(2)}s / ${audioDuration.toFixed(2)}s | สปีดเพลง: <b>${displayAudioSpeed}x</b> | เส้นแบ่ง: 1:${snapDivisor} (${bpm} BPM)<br>ความเร็วคลิป: ${speedText} | Zoom รอยต่อ: ${zoomPercent}% | คะแนน: ${score}`;
+    }
+
+    const lastFrameCanvas = document.createElement('canvas');
+    const lastFrameCtx = lastFrameCanvas.getContext('2d');
+    let hasLastFrame = false;
+
+    function drawVideoCover(video, alpha, scale, saveToBuffer = false, shiftX = 0, shiftY = 0, angleDeg = 0) {
+      if (!video || video.readyState < 2 || alpha <= 0) return false;
+
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+
+      const cw = stageCanvas.width;
+      const ch = stageCanvas.height;
+      const vw = video.videoWidth || cw;
+      const vh = video.videoHeight || ch;
+
+      ctx.translate((cw / 2) + shiftX, (ch / 2) + shiftY);
+      if (angleDeg !== 0) {
+        ctx.rotate((angleDeg * Math.PI) / 180);
+      }
+
+      const baseRatio = Math.min(cw / vw, ch / vh);
+      const drawW = vw * baseRatio * scale;
+      const drawH = vh * baseRatio * scale;
+
+      ctx.drawImage(video, -drawW / 2, -drawH / 2, drawW, drawH);
+      ctx.restore();
+
+      if (saveToBuffer) {
+        if (lastFrameCanvas.width !== cw || lastFrameCanvas.height !== ch) {
+          lastFrameCanvas.width = cw;
+          lastFrameCanvas.height = ch;
+        }
+        lastFrameCtx.drawImage(stageCanvas, 0, 0);
+        hasLastFrame = true;
+      }
+      return true;
+    }
+
+    function renderStage() {
+      const elapsedTrans = Math.max(0, gameTime - transitionStartTime);
+
+      let blend = 1;
+      if (fadeDuration > 0 && elapsedTrans < fadeDuration) {
+        blend = elapsedTrans / fadeDuration;
+      }
+
+      const zoomDurEl = document.getElementById('zoomDurationInput');
+      const styleEl = document.getElementById('transitionStyleSelect');
+      const zoomDuration = zoomDurEl ? Math.max(0.01, parseFloat(zoomDurEl.value) || 0.4) : 0.4;
+      const style = styleEl ? styleEl.value : 'zoom-out-settle';
+
+      const motionRaw = Math.min(1, elapsedTrans / zoomDuration);
+      const easeOut = 1 - Math.pow(1 - motionRaw, 3);
+
+      const targetScale = zoomPercent / 100;
+      let currentScale = 1.0;
+      let shiftX = 0;
+      let shiftY = 0;
+      let angleDeg = 0;
+      let flashAlpha = 0;
+
+      switch (style) {
+        case 'zoom-out-settle':
+          currentScale = targetScale + (1.0 - targetScale) * easeOut;
+          break;
+        case 'zoom-in-punch':
+          const easeInOut = motionRaw < 0.5 ? 2 * motionRaw * motionRaw : 1 - Math.pow(-2 * motionRaw + 2, 2) / 2;
+          currentScale = 1.0 + (targetScale - 1.0) * easeInOut;
+          break;
+        case 'beat-bounce':
+          const bounceCurve = Math.sin(motionRaw * Math.PI);
+          currentScale = 1.0 + (targetScale - 1.0) * bounceCurve;
+          break;
+        case 'shake-impact':
+          const decay = 1 - motionRaw;
+          const intensity = (targetScale - 1.0) * 120 * decay;
+          currentScale = 1.0 + ((targetScale - 1.0) * 0.4 * decay);
+          shiftX = Math.sin(elapsedTrans * 65) * intensity;
+          shiftY = Math.cos(elapsedTrans * 55) * (intensity * 0.6);
+          break;
+        case 'flash-white':
+          currentScale = targetScale + (1.0 - targetScale) * easeOut;
+          flashAlpha = Math.max(0, (1 - motionRaw) * 0.85);
+          break;
+        case 'spin-zoom':
+          const dir = (activeSegIndex % 2 === 0) ? 1 : -1;
+          const startAngle = 8 * dir;
+          angleDeg = startAngle * (1 - easeOut);
+          currentScale = Math.max(1.12, targetScale) + (1.0 - Math.max(1.12, targetScale)) * easeOut;
+          break;
+        case 'whip-zoom':
+          const deepScale = Math.max(1.4, targetScale * 1.25);
+          currentScale = deepScale + (1.0 - deepScale) * easeOut;
+          break;
+        case 'slow-creep':
+          const segIdx = getCurrentSegmentIndex();
+          let segProgress = 0;
+          if (segIdx !== -1) {
+            const segLen = Math.max(0.05, beats[segIdx + 1] - beats[segIdx]);
+            segProgress = Math.max(0, Math.min(1, (gameTime - beats[segIdx]) / segLen));
+          }
+          currentScale = 1.0 + (targetScale - 1.0) * segProgress;
+          break;
+      }
+
+      if (currVideoEl) {
+        if (!hasLastFrame) {
+          ctx.fillStyle = '#000';
+          ctx.fillRect(0, 0, stageCanvas.width, stageCanvas.height);
+        } else {
+          ctx.drawImage(lastFrameCanvas, 0, 0);
+        }
+
+        const isFinished = (blend >= 0.99 && motionRaw >= 0.99 && style !== 'slow-creep');
+        drawVideoCover(currVideoEl, blend, currentScale, isFinished, shiftX, shiftY, angleDeg);
+
+        if (flashAlpha > 0) {
+          ctx.save();
+          ctx.fillStyle = `rgba(255, 255, 255, ${flashAlpha})`;
+          ctx.fillRect(0, 0, stageCanvas.width, stageCanvas.height);
+          ctx.restore();
+        }
+      } else if (prevVideoEl || hasLastFrame) {
+        if (hasLastFrame) ctx.drawImage(lastFrameCanvas, 0, 0);
+        if (prevVideoEl) drawVideoCover(prevVideoEl, 1.0, 1.0, false, 0, 0, 0);
+      } else {
+        ctx.fillStyle = '#050508';
+        ctx.fillRect(0, 0, stageCanvas.width, stageCanvas.height);
+      }
+    }
+
+    // 5. วาดไทม์ไลน์ 3 เลเยอร์ + ไฮไลท์ช่วงท่อนพัก (ทำนอง/ร้อง vs เงียบสนิท)
+    let draggingBeatIdx = null;
+
+    function renderTimeline() {
+      rhythmTrack.querySelectorAll('.grid-line, .break-zone').forEach(el => el.remove());
+      layerBookmarks.innerHTML = '';
+      layerVideos.innerHTML = '';
+
+      const trackWidth = rhythmTrack.clientWidth;
+      const startVis = Math.max(0, gameTime - (HIT_ZONE_X / PIXELS_PER_SECOND));
+      const endVis = Math.min(audioDuration, gameTime + ((trackWidth - HIT_ZONE_X) / PIXELS_PER_SECOND));
+
+      // วาดแถบแสดงช่วงท่อนพัก (Break Zones)
+      breakSegments.forEach(seg => {
+        if (seg.end < startVis || seg.start > endVis) return;
+        const x1 = HIT_ZONE_X + (seg.start - gameTime) * PIXELS_PER_SECOND;
+        const x2 = HIT_ZONE_X + (seg.end - gameTime) * PIXELS_PER_SECOND;
+        const w = Math.max(2, x2 - x1);
+
+        const bDiv = document.createElement('div');
+        bDiv.className = `break-zone ${seg.hasVocal ? '' : 'silent'}`;
+        bDiv.style.left = `${x1}px`;
+        bDiv.style.width = `${w}px`;
+        if (w > 55) {
+          bDiv.textContent = seg.hasVocal ? '🎤 ทำนอง/ร้อง' : 'เงียบ';
+        }
+        rhythmTrack.appendChild(bDiv);
+      });
+
+      // วาดเส้นตาราง 1:1, 1:2, 1:3, 1:4
+      const step = getSnapStep();
+      const firstIdx = Math.floor(startVis / step);
+      const lastIdx = Math.ceil(endVis / step);
+
+      for (let i = firstIdx; i <= lastIdx; i++) {
+        const t = i * step;
+        const xPos = HIT_ZONE_X + (t - gameTime) * PIXELS_PER_SECOND;
+        const isMajor = (i % snapDivisor === 0);
+
+        const line = document.createElement('div');
+        line.className = `grid-line ${isMajor ? 'major' : 'sub'}`;
+        line.style.left = `${xPos}px`;
+        if (isMajor) {
+          const lbl = document.createElement('span');
+          lbl.className = 'grid-label';
+          lbl.textContent = `${Math.round(i / snapDivisor) + 1}`;
+          line.appendChild(lbl);
+        }
+        rhythmTrack.appendChild(line);
+      }
+
+      // วาดเลเยอร์ช่องวิดีโอระหว่างคีย์เฟรม
+      const activeSeg = getCurrentSegmentIndex();
+      for (let i = 0; i < beats.length - 1; i++) {
+        const x1 = HIT_ZONE_X + (beats[i] - gameTime) * PIXELS_PER_SECOND;
+        const x2 = HIT_ZONE_X + (beats[i + 1] - gameTime) * PIXELS_PER_SECOND;
+        const w = Math.max(0, x2 - x1);
+        const dur = (beats[i + 1] - beats[i]).toFixed(2);
+        const assignedId = segmentAssignments[i];
+        const vidObj = assignedId ? galleryVideos.find(v => v.id === assignedId) : null;
+
+        const box = document.createElement('div');
+        box.className = `segment-box ${vidObj ? 'has-video' : ''} ${i === activeSeg ? 'active-segment' : ''}`;
+        box.style.left = `${x1}px`;
+        box.style.width = `${w}px`;
+
+        if (vidObj) {
+          box.innerHTML = `🎬 <b>${vidObj.name}</b><span>(${dur}s)</span>`;
+          const delBtn = document.createElement('button');
+          delBtn.className = 'del-seg-btn';
+          delBtn.textContent = '✕';
+          delBtn.title = 'ลบวิดีโอออกจากช่องนี้';
+          delBtn.onclick = (e) => {
+            e.stopPropagation();
+            delete segmentAssignments[i];
+            activeSegIndex = -1;
+            currVideoEl = null;
+            renderTimeline();
+          };
+          box.appendChild(delBtn);
+        } else {
+          box.innerHTML = `ว่าง (${dur}s)<br>กด V`;
+        }
+
+        layerVideos.appendChild(box);
+      }
+
+      // วาดเลเยอร์ Bookmark คีย์เฟรม (แยกสีเหลือง = กลอง, สีฟ้า = เสียงร้อง/ทำนอง)
+      beats.forEach((bTime, idx) => {
+        const xPos = HIT_ZONE_X + (bTime - gameTime) * PIXELS_PER_SECOND;
+        const isVocal = vocalBeatTimes.has(bTime);
+        const node = document.createElement('div');
+        node.className = `beat-node ${isVocal ? 'vocal-node' : ''}`;
+        node.style.left = `${xPos}px`;
+        node.textContent = idx + 1;
+        node.title = isVocal ? `หมุดทำนอง/ร้อง (${bTime.toFixed(2)}s)` : `หมุดจังหวะ (${bTime.toFixed(2)}s)`;
+
+        node.onmousedown = (e) => {
+          if (e.button === 0) {
+            e.stopPropagation();
+            draggingBeatIdx = idx;
+            if (isPlaying) togglePlay();
+          }
+        };
+        node.oncontextmenu = (e) => {
+          e.preventDefault();
+          vocalBeatTimes.delete(bTime);
+          beats.splice(idx, 1);
+          const updatedAssign = {};
+          Object.keys(segmentAssignments).forEach(k => {
+            const numK = Number(k);
+            if (numK < idx) updatedAssign[numK] = segmentAssignments[numK];
+            else if (numK > idx) updatedAssign[numK - 1] = segmentAssignments[numK];
+          });
+          segmentAssignments = updatedAssign;
+          renderTimeline();
+        };
+        layerBookmarks.appendChild(node);
+      });
+
+      drawWaveform(trackWidth);
+    }
+
+    function drawWaveform(trackWidth) {
+      if (waveformCanvas.width !== trackWidth) {
+        waveformCanvas.width = trackWidth;
+        waveformCanvas.height = 54;
+      }
+      wfCtx.clearRect(0, 0, waveformCanvas.width, waveformCanvas.height);
+      if (waveformPeaks.length === 0) return;
+
+      const secPerPeak = audioDuration / waveformPeaks.length;
+
+      for (let i = 0; i < waveformPeaks.length; i++) {
+        const t = i * secPerPeak;
+        const x = HIT_ZONE_X + (t - gameTime) * PIXELS_PER_SECOND;
+        if (x < -10 || x > trackWidth + 10) continue;
+
+        const brk = breakSegments.find(s => t >= s.start && t <= s.end);
+        if (brk) {
+          wfCtx.fillStyle = brk.hasVocal ? '#06b6d4' : '#525266';
+        } else {
+          wfCtx.fillStyle = '#3a86ff';
+        }
+
+        const barH = Math.max(2, waveformPeaks[i] * 46);
+        const y = (54 - barH) / 2;
+        wfCtx.fillRect(x, y, Math.max(1.5, secPerPeak * PIXELS_PER_SECOND - 1), barH);
+      }
+    }
+
+    // ลากมาร์กเกอร์และคลิกเลื่อนเวลา
+    window.addEventListener('mousemove', (e) => {
+      if (draggingBeatIdx === null) return;
+      const rect = rhythmTrack.getBoundingClientRect();
+      const rawT = gameTime + (e.clientX - rect.left - HIT_ZONE_X) / PIXELS_PER_SECOND;
+      const oldT = beats[draggingBeatIdx];
+      const newT = snapTime(rawT);
+      if (vocalBeatTimes.has(oldT)) {
+        vocalBeatTimes.delete(oldT);
+        vocalBeatTimes.add(newT);
+      }
+      beats[draggingBeatIdx] = newT;
+      beats.sort((a, b) => a - b);
+      updateVideoEngine();
+      renderStage();
+      renderTimeline();
+    });
+    window.addEventListener('mouseup', () => { draggingBeatIdx = null; });
+
+    rhythmTrack.addEventListener('mousedown', (e) => {
+      if (e.target.classList.contains('del-seg-btn') || e.target.classList.contains('beat-node')) return;
+      if (isPlaying) togglePlay();
+      const rect = rhythmTrack.getBoundingClientRect();
+      const rawT = gameTime + (e.clientX - rect.left - HIT_ZONE_X) / PIXELS_PER_SECOND;
+      gameTime = snapTime(rawT);
+      audioEl.currentTime = gameTime;
+      updateVideoEngine();
+      renderStage();
+      renderTimeline();
+    });
+
+    // 6. คีย์ลัดควบคุมทั้งหมด
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement.tagName === 'INPUT') return;
+
+      if (e.code === 'KeyM') { e.preventDefault(); addMarkerAtCurrentTime(); }
+      else if (e.code === 'KeyV') { e.preventDefault(); assignSelectedVideoToCurrentSegment(); }
+      else if (e.code === 'Delete' || e.code === 'Backspace') { e.preventDefault(); deleteCurrentSegmentVideo(); }
+      else if (e.code === 'Digit1') setSnap(1);
+      else if (e.code === 'Digit2') setSnap(2);
+      else if (e.code === 'Digit3') setSnap(3);
+      else if (e.code === 'Digit4') setSnap(4);
+      else if (e.code === 'KeyP') { e.preventDefault(); togglePlay(); }
+      else if (e.code === 'ArrowRight') {
+        e.preventDefault();
+        gameTime = snapTime(gameTime + getSnapStep());
+        audioEl.currentTime = gameTime;
+        updateVideoEngine(); renderStage(); renderTimeline();
+      } else if (e.code === 'ArrowLeft') {
+        e.preventDefault();
+        gameTime = snapTime(gameTime - getSnapStep());
+        audioEl.currentTime = gameTime;
+        updateVideoEngine(); renderStage(); renderTimeline();
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+        if (isPlaying) checkHit();
+      }
+    });
+
+    function checkHit() {
+      let minDiff = Infinity;
+      beats.forEach(b => minDiff = Math.min(minDiff, Math.abs(b - gameTime)));
+      if (minDiff <= 0.15) { score += 100; showFeedback('PERFECT!', '#10b981'); }
+      else if (minDiff <= 0.3) { score += 50; showFeedback('GOOD', '#ffbe0b'); }
+      else { showFeedback('MISS', '#ef4444'); }
+    }
+
+    function showFeedback(text, color) {
+      feedbackText.textContent = text;
+      feedbackText.style.color = color;
+      feedbackText.style.opacity = 1;
+      feedbackText.style.transform = 'scale(1.1)';
+      clearTimeout(feedbackText.t);
+      feedbackText.t = setTimeout(() => {
+        feedbackText.style.opacity = 0;
+        feedbackText.style.transform = 'scale(1)';
+      }, 450);
+    }
+
+    // 7. บันทึกและโหลดไฟล์โปรเจกต์แก้ไขได้ (.json)
+    document.getElementById('saveProjBtn').onclick = () => {
+      const projectPayload = {
+        version: 7,
+        bpm, snapDivisor, fadeDuration, zoomPercent,
+        audioDataUrl,
+        beats,
+        vocalBeatTimes: Array.from(vocalBeatTimes),
+        breakSegments,
+        segmentAssignments,
+        gallery: galleryVideos.map(v => ({ id: v.id, name: v.name, dataUrl: v.dataUrl }))
+      };
+      const blob = new Blob([JSON.stringify(projectPayload)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'rhythm-project-v7.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    document.getElementById('loadProjBtn').onclick = () => projectInput.click();
+    document.getElementById('startLoadProjBtn').onclick = () => projectInput.click();
+
+    projectInput.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+
+        bpm = data.bpm || 120;
+        snapDivisor = data.snapDivisor || 2;
+        fadeDuration = data.fadeDuration ?? 0.25;
+        zoomPercent = data.zoomPercent ?? 120;
+        document.getElementById('bpmInput').value = bpm;
+        document.getElementById('fadeInput').value = fadeDuration;
+        document.getElementById('zoomInput').value = zoomPercent;
+        setSnap(snapDivisor);
+
+        galleryVideos = (data.gallery || []).map(item => ({
+          id: item.id,
+          name: item.name,
+          dataUrl: item.dataUrl,
+          videoEl: createPreloadedVideo(item.dataUrl)
+        }));
+        selectedGalleryId = galleryVideos.length > 0 ? galleryVideos[0].id : null;
+        beats = data.beats || [0, 2];
+        segmentAssignments = data.segmentAssignments || {};
+
+        if (data.audioDataUrl) {
+          await loadAudioFromDataUrl(data.audioDataUrl);
+          startupOverlay.style.display = 'none';
+        }
+        breakSegments = data.breakSegments || [];
+        vocalBeatTimes = new Set(data.vocalBeatTimes || []);
+
+        renderGallery();
+        updateVideoEngine();
+        renderStage();
+        renderTimeline();
+        showFeedback('โหลดโปรเจกต์สำเร็จ!', '#10b981');
+      } catch (err) {
+        alert('ไฟล์โปรเจกต์ไม่ถูกต้อง: ' + err.message);
+      }
+      e.target.value = '';
+    });
+
+    // 8. บันทึกเป็นไฟล์วิดีโอ (.webm)
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let isRecordingVideo = false;
+    const exportVidBtn = document.getElementById('exportVidBtn');
+
+    exportVidBtn.onclick = () => {
+      if (isRecordingVideo) {
+        stopVideoRecording();
+        return;
+      }
+      if (!audioDataUrl) return alert('กรุณาอัปโหลดไฟล์เสียงก่อนบันทึกวิดีโอครับ');
+
+      const canvasStream = stageCanvas.captureStream(30);
+      try {
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const source = audioCtx.createMediaElementSource(audioEl);
+        const dest = audioCtx.createMediaStreamDestination();
+        source.connect(dest);
+        source.connect(audioCtx.destination);
+        dest.stream.getAudioTracks().forEach(t => canvasStream.addTrack(t));
+      } catch (e) { /* กรณีเคยเชื่อม AudioContext แล้ว */ }
+
+      recordedChunks = [];
+      mediaRecorder = new MediaRecorder(canvasStream, { mimeType: 'video/webm' });
+      mediaRecorder.ondataavailable = (ev) => { if (ev.data.size > 0) recordedChunks.push(ev.data); };
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(recordedChunks, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'rhythm-video-export.webm';
+        a.click();
+        URL.revokeObjectURL(url);
+      };
+
+      isRecordingVideo = true;
+      exportVidBtn.classList.add('recording');
+      exportVidBtn.textContent = '⏹ หยุดบันทึก';
+
+      gameTime = 0;
+      audioEl.currentTime = 0;
+      activeSegIndex = -1;
+      mediaRecorder.start();
+      if (!isPlaying) togglePlay();
+    };
+
+    function stopVideoRecording() {
+      isRecordingVideo = false;
+      exportVidBtn.classList.remove('recording');
+      exportVidBtn.textContent = '⏺ บันทึกวิดีโอ (.webm)';
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+    }
+
+    // 9. ส่งออกเป็นไฟล์ HTML เดี่ยวพร้อมเล่น
+    document.getElementById('exportHtmlBtn').onclick = () => {
+      const vidMap = {};
+      galleryVideos.forEach(v => { vidMap[v.id] = v.dataUrl; });
+
+      const bundle = JSON.stringify({
+        bpm, fadeDuration, zoomPercent,
+        audioDataUrl, audioDuration,
+        beats, segmentAssignments, vidMap
+      });
+
+      const standaloneHtml = `<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>Custom Rhythm Video Player</title>
+  <style>
+    body { margin: 0; background: #08080c; color: #fff; font-family: sans-serif; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+    main { flex: 1; display: flex; justify-content: center; align-items: center; position: relative; background: #000; }
+    canvas { max-width: 100%; max-height: 100%; }
+    .hud { position: absolute; top: 18px; left: 18px; font-size: 20px; font-weight: bold; text-shadow: 0 2px 8px #000; }
+    .fb { position: absolute; font-size: 42px; font-weight: bold; opacity: 0; transition: 0.2s; text-shadow: 0 4px 12px #000; }
+    .track { height: 95px; background: #14141d; border-top: 2px solid #2e2e40; position: relative; overflow: hidden; }
+    .hit { position: absolute; left: 140px; top: 0; bottom: 0; width: 4px; background: #ff006e; box-shadow: 0 0 15px #ff006e; z-index: 10; }
+    .node { position: absolute; top: 18px; bottom: 18px; width: 14px; transform: translateX(-50%); background: #ffbe0b; border-radius: 4px; border: 2px solid #fff; }
+    .start { position: absolute; padding: 16px 32px; font-size: 20px; background: #10b981; color: #000; border: none; border-radius: 10px; cursor: pointer; font-weight: bold; z-index: 20; }
+  </style>
+</head>
+<body>
+  <main>
+    <button class="start" id="startBtn">▶ คลิกเริ่มเล่น (กด Spacebar ตามจังหวะ)</button>
+    <div class="hud" id="hud">คะแนน: 0</div>
+    <div class="fb" id="fb"></div>
+    <canvas id="cv" width="1280" height="720"></canvas>
+  </main>
+  <div class="track" id="tr"><div class="hit"></div></div>
+  <script>
+    const D = \${bundle};
+    const cv = document.getElementById('cv'), ctx = cv.getContext('2d', { alpha: false });
+    const tr = document.getElementById('tr'), hud = document.getElementById('hud'), fb = document.getElementById('fb');
+    const audio = new Audio(D.audioDataUrl);
+    const pool = {};
+    for (const [id, src] of Object.entries(D.vidMap)) {
+      const v = document.createElement('video');
+      v.src = src; v.muted = true; v.playsInline = true; v.preload = 'auto'; v.load();
+      pool[id] = v;
+    }
+    let playing = false, score = 0, actSeg = -1, prevV = null, currV = null, transT = -999;
+
+    document.getElementById('startBtn').onclick = function() {
+      this.style.display = 'none';
+      playing = true;
+      audio.play();
+      requestAnimationFrame(loop);
+    };
+
+    window.onkeydown = (e) => {
+      if (e.code === 'Space' && playing) {
+        e.preventDefault();
+        let min = Infinity;
+        D.beats.forEach(b => min = Math.min(min, Math.abs(b - audio.currentTime)));
+        if (min <= 0.15) { score += 100; show('PERFECT!', '#10b981'); }
+        else if (min <= 0.3) { score += 50; show('GOOD', '#ffbe0b'); }
+        else { show('MISS', '#ef4444'); }
+        hud.textContent = 'คะแนน: ' + score;
+      }
+    };
+    function show(t, c) { fb.textContent = t; fb.style.color = c; fb.style.opacity = 1; setTimeout(()=>fb.style.opacity=0, 350); }
+
+    function drawVid(v, a, sc) {
+      if (!v || v.readyState < 2 || a <= 0) return;
+      ctx.save(); ctx.globalAlpha = a;
+      const r = Math.min(cv.width / v.videoWidth, cv.height / v.videoHeight);
+      const w = v.videoWidth * r * sc, h = v.videoHeight * r * sc;
+      ctx.drawImage(v, (cv.width - w)/2, (cv.height - h)/2, w, h);
+      ctx.restore();
+    }
+
+    function loop() {
+      if (!playing) return;
+      const t = audio.currentTime;
+      let seg = -1;
+      for (let i = 0; i < D.beats.length - 1; i++) {
+        if (t >= D.beats[i] && t < D.beats[i+1]) { seg = i; break; }
+      }
+      if (seg !== -1 && D.segmentAssignments[seg]) {
+        const v = pool[D.segmentAssignments[seg]];
+        const iv = Math.max(0.05, D.beats[seg+1] - D.beats[seg]);
+        const prog = (t - D.beats[seg]) / iv;
+        if (actSeg !== seg) {
+          prevV = currV; currV = v; actSeg = seg; transT = t;
+          if (currV.duration) currV.currentTime = prog * currV.duration;
+          currV.play().catch(()=>{});
+        }
+        if (currV.duration) {
+          currV.playbackRate = Math.max(0.15, Math.min(4.0, currV.duration / iv));
+          if (Math.abs(currV.currentTime - prog * currV.duration) > 0.35) currV.currentTime = prog * currV.duration;
+        }
+      } else if (actSeg !== -1) {
+        prevV = currV; currV = null; actSeg = -1; transT = t;
+      }
+
+      const el = Math.max(0, t - transT);
+      const blend = D.fadeDuration > 0 && el < D.fadeDuration ? el / D.fadeDuration : 1;
+      const targetSc = (D.zoomPercent || 100) / 100;
+      const sc = targetSc + (1 - targetSc) * (1 - Math.pow(1 - blend, 3));
+
+      if (currV) {
+        ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
+        if (prevV && blend < 1) drawVid(prevV, 1 - blend, 1);
+        drawVid(currV, blend, sc);
+      } else if (prevV) {
+        drawVid(prevV, 1, 1);
+      }
+
+      tr.querySelectorAll('.node').forEach(n => n.remove());
+      D.beats.forEach(b => {
+        const n = document.createElement('div');
+        n.className = 'node';
+        n.style.left = (140 + (b - t) * 160) + 'px';
+        tr.appendChild(n);
+      });
+      if (!audio.ended) requestAnimationFrame(loop);
+    }
+  <\/script>
+</body>
+</html>`;
+
+      const blob = new Blob([standaloneHtml], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'my-rhythm-game-v7.html';
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+  </script>
+</body>
+
+</html>
