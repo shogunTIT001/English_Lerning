@@ -71,7 +71,7 @@
 
     <!-- Video Preview Stage -->
     <section class="relative w-full bg-black flex items-center justify-center shrink-0 border-b border-zinc-800 overflow-hidden" style="height: 32dvh;">
-        <!-- Single Hardware-Accelerated Stage Video (Prevents mobile decoder pool exhaustion) -->
+        <!-- Single Hardware-Accelerated Stage Video with Rounded Corner Keyframe Morph -->
         <div id="videoStageContainer" class="relative w-full h-full flex items-center justify-center overflow-hidden pointer-events-none">
             <video id="activeStageVideo" playsinline webkit-playsinline muted loop preload="auto" class="w-full h-full object-contain opacity-0"></video>
         </div>
@@ -84,7 +84,7 @@
             <span class="text-xs text-zinc-400">ช่องที่ 1 (ยังไม่ได้ใส่คลิปวิดีโอ)</span>
         </div>
         
-        <!-- Flash Effect Overlay -->
+        <!-- Flash & Pink Glow Frame Effect Overlay -->
         <div id="flashOverlay" class="absolute inset-0 bg-white opacity-0 pointer-events-none transition-opacity duration-75 z-10"></div>
 
         <!-- Recording Status Banner -->
@@ -302,7 +302,8 @@
             <div class="bg-zinc-900 p-3 rounded-xl border border-zinc-800 space-y-3">
                 <div>
                     <label class="text-xs font-semibold text-zinc-300 block mb-1.5">สไตล์รอยต่อ (Transition Style)</label>
-                    <select id="transitionStyle" class="w-full bg-zinc-950 border border-zinc-700 rounded-lg p-2.5 text-xs text-white focus:border-pink-500 outline-none">
+                    <select id="transitionStyle" onchange="renderPreviewFrame()" class="w-full bg-zinc-950 border border-zinc-700 rounded-lg p-2.5 text-xs text-white focus:border-pink-500 outline-none">
+                        <option value="pinkGlowFrame">🌸 Pink Glow Frame (กรอบเรืองแสงชมพู + มุมโค้ง)</option>
                         <option value="zoomOut">Zoom Out (พุ่งเข้าแล้วถอยรับจังหวะ)</option>
                         <option value="zoomIn">Zoom In (ซูมเจาะเข้าตามเวลา)</option>
                         <option value="beatBounce">Beat Bounce (เด้งกระแทก 1 ที)</option>
@@ -316,10 +317,18 @@
 
                 <div>
                     <div class="flex justify-between text-xs mb-1">
+                        <span class="text-zinc-400">ความโค้งมุมตอนเปลี่ยน Keyframe</span>
+                        <span id="cornerRadiusDisplay" class="font-bold text-pink-400">28px</span>
+                    </div>
+                    <input type="range" id="cornerRadius" min="0" max="60" value="28" oninput="document.getElementById('cornerRadiusDisplay').innerText = this.value + 'px'; renderPreviewFrame();">
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-xs mb-1">
                         <span class="text-zinc-400">Zoom (%)</span>
                         <span id="zoomValDisplay" class="font-bold text-pink-400">120%</span>
                     </div>
-                    <input type="range" id="zoomPercent" min="100" max="200" value="120" oninput="document.getElementById('zoomValDisplay').innerText = this.value + '%'">
+                    <input type="range" id="zoomPercent" min="100" max="200" value="120" oninput="document.getElementById('zoomValDisplay').innerText = this.value + '%'; renderPreviewFrame();">
                 </div>
 
                 <div class="grid grid-cols-2 gap-3 pt-1">
@@ -767,17 +776,20 @@
         function extractPeaks() {
             if (!state.audioBuffer) return generateFallbackPeaks();
             const channelData = state.audioBuffer.getChannelData(0);
+            const sr = state.audioBuffer.sampleRate;
             const samplesPerSec = 50;
             const totalSamples = Math.max(1, Math.floor(state.duration * samplesPerSec));
-            const blockSize = Math.max(1, Math.floor(channelData.length / totalSamples));
             state.peaks = [];
 
             for (let i = 0; i < totalSamples; i++) {
+                const startSample = Math.floor((i / samplesPerSec) * sr);
+                const endSample = Math.min(channelData.length, Math.floor(((i + 1) / samplesPerSec) * sr));
                 let sum = 0;
-                for (let j = 0; j < blockSize; j++) {
-                    sum += Math.abs(channelData[i * blockSize + j] || 0);
+                const count = Math.max(1, endSample - startSample);
+                for (let j = startSample; j < endSample; j++) {
+                    sum += Math.abs(channelData[j] || 0);
                 }
-                state.peaks.push(sum / blockSize);
+                state.peaks.push(sum / count);
             }
             const max = Math.max(...state.peaks, 0.01);
             state.peaks = state.peaks.map(p => p / max);
@@ -889,7 +901,7 @@
             drawWaveform();
         }
 
-        // --- Drum-Only Auto Beat Engine (Adaptive Local Threshold + Anti-Sub-Bass + Rest Skip) ---
+        // --- Drum-Only Auto Beat Engine (Onset-Aligned to Waveform Graph + Anti-Sub-Bass + Rest Skip) ---
         function clearAllPins() {
             if (!state.audioLoaded) return;
             state.pins = [0, state.duration];
@@ -900,7 +912,7 @@
         }
 
         function computeDrumTransientCurve() {
-            const stepSec = 0.01; // 10ms high-resolution frame step so no drum transient is missed
+            const stepSec = 0.01;
             const totalSteps = Math.max(1, Math.floor(state.duration / stepSec));
             const punchEnergy = new Float32Array(totalSteps);
             const totalEnergy = new Float32Array(totalSteps);
@@ -908,10 +920,7 @@
             if (state.audioBuffer) {
                 const raw = state.audioBuffer.getChannelData(0);
                 const sr = state.audioBuffer.sampleRate;
-                const samplesPerStep = Math.max(1, Math.floor(sr * stepSec));
 
-                // Band-pass filter (60Hz - 320Hz):
-                // Rejects sustained sub-bass hum (<60Hz) while capturing Kick punch + Snare/Tom attack
                 const hpRc = 1.0 / (2.0 * Math.PI * 60);
                 const lpRc = 1.0 / (2.0 * Math.PI * 320);
                 const dt = 1.0 / sr;
@@ -921,8 +930,8 @@
                 let hpOut = 0, prevIn = 0, lpOut = 0;
 
                 for (let s = 0; s < totalSteps; s++) {
-                    const startIdx = s * samplesPerStep;
-                    const endIdx = Math.min(raw.length, startIdx + samplesPerStep);
+                    const startIdx = Math.floor((s * stepSec) * sr);
+                    const endIdx = Math.min(raw.length, Math.floor(((s + 1) * stepSec) * sr));
                     let sumPunchSq = 0;
                     let sumBroadSq = 0;
 
@@ -960,6 +969,24 @@
             return { punchEnergy, totalEnergy, stepSec };
         }
 
+        // Align detected hit directly to the sharp rising edge of the visual pink waveform graph
+        function snapToVisualGraphOnset(rawTime) {
+            if (!state.peaks || state.peaks.length === 0) return rawTime;
+            const samplesPerSec = 50;
+            const centerIdx = Math.round(rawTime * samplesPerSec);
+            let bestIdx = centerIdx;
+            let bestJump = -1;
+
+            for (let idx = Math.max(1, centerIdx - 3); idx <= Math.min(state.peaks.length - 1, centerIdx + 2); idx++) {
+                const jump = (state.peaks[idx] - state.peaks[idx - 1]) + state.peaks[idx] * 0.35;
+                if (jump > bestJump) {
+                    bestJump = jump;
+                    bestIdx = idx;
+                }
+            }
+            return Number((bestIdx / samplesPerSec).toFixed(3));
+        }
+
         function runAutoBeatDrum() {
             if (!state.audioLoaded) {
                 showToast('กรุณาเลือกไฟล์เพลงก่อน');
@@ -967,13 +994,12 @@
             }
 
             const sensVal = parseInt(document.getElementById('drumSensitivity').value) || 60;
-            const sensitivity = sensVal / 100; // 0.15 .. 0.90
+            const sensitivity = sensVal / 100;
             const minGap = parseFloat(document.getElementById('drumMinGap').value) || 0.40;
 
             const { punchEnergy, totalEnergy, stepSec } = computeDrumTransientCurve();
             const totalSteps = punchEnergy.length;
 
-            // 1) Compute Positive Spectral/Energy Flux (sharp upward attack on each 10ms step)
             const flux = new Float32Array(totalSteps);
             let maxFlux = 0.0001;
             for (let i = 2; i < totalSteps; i++) {
@@ -984,7 +1010,6 @@
             }
             for (let i = 0; i < totalSteps; i++) flux[i] /= maxFlux;
 
-            // 2) Global quiet/rest floor to skip silent breakdowns & intros
             const sortedEnergy = Array.from(totalEnergy).sort((a, b) => a - b);
             const medianEnergy = Math.max(0.03, sortedEnergy[Math.floor(sortedEnergy.length * 0.45)] || 0.05);
             const restFloor = medianEnergy * (1.15 - sensitivity * 0.55);
@@ -992,10 +1017,9 @@
             const generatedPins = [0, state.duration];
             let lastPinTime = -minGap;
 
-            // Adaptive local context window (~1.2s around each frame) so medium-loud drum sections aren't missed
             const contextHalfSteps = Math.round(0.60 / stepSec);
             const restHalfSteps = Math.round(0.30 / stepSec);
-            const fluxMultiplier = 1.65 - sensitivity * 0.85; // Lower multiplier = catches softer hits too
+            const fluxMultiplier = 1.65 - sensitivity * 0.85;
 
             for (let i = 3; i < totalSteps - 2; i++) {
                 const t = i * stepSec;
@@ -1005,12 +1029,10 @@
                 const currFlux = flux[i];
                 const currPunch = punchEnergy[i];
 
-                // Must be a local peak in attack flux or drum punch energy
                 const isFluxPeak = currFlux >= flux[i - 1] && currFlux >= flux[i + 1];
                 const isEnergyPeak = currPunch >= punchEnergy[i - 1] && currPunch >= punchEnergy[i + 1];
                 if (!isFluxPeak && !isEnergyPeak) continue;
 
-                // Skip Rest / Quiet sections
                 let restSum = 0, restCnt = 0;
                 for (let w = Math.max(0, i - restHalfSteps); w <= Math.min(totalSteps - 1, i + restHalfSteps); w++) {
                     restSum += totalEnergy[w];
@@ -1018,7 +1040,6 @@
                 }
                 if ((restSum / Math.max(1, restCnt)) < restFloor) continue;
 
-                // Local adaptive threshold: catches drums even when a verse/bridge is softer than the chorus drop
                 let localFluxSum = 0, localPunchSum = 0, ctxCnt = 0;
                 for (let c = Math.max(0, i - contextHalfSteps); c <= Math.min(totalSteps - 1, i + contextHalfSteps); c++) {
                     localFluxSum += flux[c];
@@ -1028,7 +1049,6 @@
                 const localAvgFlux = localFluxSum / Math.max(1, ctxCnt);
                 const localAvgPunch = localPunchSum / Math.max(1, ctxCnt);
 
-                // Anti-Sub-Bass ratio: real drum hit has sharp flux relative to sustained punch level
                 const sharpnessRatio = currPunch > 0.01 ? (currFlux / currPunch) : 0;
                 const minSharpness = 0.28 - sensitivity * 0.14;
 
@@ -1037,8 +1057,11 @@
                     currPunch >= localAvgPunch * 1.05 &&
                     sharpnessRatio >= minSharpness
                 ) {
-                    generatedPins.push(Number(t.toFixed(3)));
-                    lastPinTime = t;
+                    const alignedTime = snapToVisualGraphOnset(t);
+                    if (alignedTime - lastPinTime >= minGap * 0.85) {
+                        generatedPins.push(alignedTime);
+                        lastPinTime = alignedTime;
+                    }
                 }
             }
 
@@ -1432,7 +1455,46 @@
             });
         }
 
-        // --- Single Hardware Stage Video Renderer with Zero-Black-Frame Caching ---
+        // --- Helper: Draw Neon Pink Tunnel Frame & Rounded Video Clip on Canvas ---
+        function drawPinkGlowFrameToCanvas(ctx, cw, ch, glowIntensity) {
+            if (glowIntensity <= 0.01) return;
+            ctx.save();
+            const borderThick = Math.round(Math.min(cw, ch) * 0.14);
+            const grad = ctx.createRadialGradient(
+                cw / 2, ch / 2, Math.min(cw, ch) * 0.18,
+                cw / 2, ch / 2, Math.max(cw, ch) * 0.68
+            );
+            grad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+            grad.addColorStop(0.55, `rgba(244, 114, 182, ${0.18 * glowIntensity})`);
+            grad.addColorStop(0.85, `rgba(232, 121, 249, ${0.55 * glowIntensity})`);
+            grad.addColorStop(1, `rgba(217, 70, 239, ${0.88 * glowIntensity})`);
+
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, cw, ch);
+
+            // Inner glowing neon rim
+            ctx.strokeStyle = `rgba(240, 171, 252, ${0.9 * glowIntensity})`;
+            ctx.lineWidth = borderThick * 0.35;
+            ctx.strokeRect(0, 0, cw, ch);
+            ctx.restore();
+        }
+
+        function traceRoundedRectPath(ctx, x, y, w, h, r) {
+            const radius = Math.max(0, Math.min(r, Math.min(w, h) / 2));
+            ctx.beginPath();
+            ctx.moveTo(x + radius, y);
+            ctx.lineTo(x + w - radius, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+            ctx.lineTo(x + w, y + h - radius);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+            ctx.lineTo(x + radius, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+            ctx.lineTo(x, y + radius);
+            ctx.quadraticCurveTo(x, y, x + radius, y);
+            ctx.closePath();
+        }
+
+        // --- Single Hardware Stage Video Renderer with Rounded Corners & Pink Glow Frame ---
         function renderPreviewFrame() {
             if (!state.audioLoaded) return;
 
@@ -1444,7 +1506,14 @@
             const videoId = state.slotAssignments[slotIdx];
             const videoObj = state.videos.find(v => v.id === videoId);
             const flashOverlay = document.getElementById('flashOverlay');
+            const stageContainer = document.getElementById('videoStageContainer');
             flashOverlay.style.opacity = '0';
+            flashOverlay.style.background = '#ffffff';
+            flashOverlay.style.boxShadow = 'none';
+            flashOverlay.style.borderRadius = '0px';
+            activeStageVideo.style.borderRadius = '0px';
+            activeStageVideo.style.boxShadow = 'none';
+            stageContainer.style.background = 'transparent';
 
             if (!videoObj) {
                 if (!activeStageVideo.classList.contains('opacity-0')) {
@@ -1517,47 +1586,77 @@
                 }
             }
 
-            // Hardware-Accelerated CSS Transform FX
+            // Hardware-Accelerated CSS Transform + Rounded Corner Keyframe Morph
             const style = document.getElementById('transitionStyle').value;
             const maxZoom = (parseFloat(document.getElementById('zoomPercent').value) || 120) / 100;
             const zoomDur = parseFloat(document.getElementById('zoomDuration').value) || 0.4;
             const fadeDur = parseFloat(document.getElementById('fadeDuration').value) || 0;
+            const maxRadius = parseFloat(document.getElementById('cornerRadius').value) || 0;
+
             const progress = Math.min(1, elapsed / zoomDur);
             const easeOut = 1 - Math.pow(1 - progress, 3);
+
+            // Smooth rounded corner pulse on every keyframe transition (peaks at keyframe start, settles smoothly)
+            const cornerPulse = Math.pow(1 - progress, 1.6);
+            const currentRadiusPx = Math.round(maxRadius * cornerPulse);
 
             let scale = 1.0;
             let rotationDeg = 0;
             let offsetX = 0;
             let offsetY = 0;
             let flashAlpha = 0;
+            let pinkGlowAlpha = 0;
 
-            if (style === 'zoomOut') {
-                scale = maxZoom - (maxZoom - 1) * easeOut;
-            } else if (style === 'zoomIn') {
-                scale = 1 + (maxZoom - 1) * easeOut;
-            } else if (style === 'beatBounce') {
-                scale = 1 + (maxZoom - 1) * Math.sin(progress * Math.PI);
-            } else if (style === 'bassShake') {
-                const intensity = (1 - progress) * 14;
-                offsetX = (Math.random() - 0.5) * intensity;
-                offsetY = (Math.random() - 0.5) * intensity;
-                scale = 1.08;
-            } else if (style === 'whiteFlash') {
-                scale = maxZoom - (maxZoom - 1) * easeOut;
-                flashAlpha = Math.max(0, (1 - progress * 2) * 0.75);
-                flashOverlay.style.opacity = flashAlpha.toString();
-            } else if (style === 'tiltZoom') {
-                scale = maxZoom - (maxZoom - 1) * easeOut;
-                rotationDeg = (1 - easeOut) * 5 * (slotIdx % 2 === 0 ? 1 : -1);
-            } else if (style === 'whipZoom') {
-                scale = 1 + (maxZoom * 1.4 - 1) * (1 - Math.pow(1 - progress, 5));
-            } else if (style === 'slowCreep') {
-                scale = 1 + (maxZoom - 1) * (elapsed / slotLen);
+            if (style === 'pinkGlowFrame') {
+                // Signature Pink Neon Vignette Tunnel + Rounded Keyframe Card Inset + Beat Pop
+                const insetScale = 0.88 + 0.12 * easeOut;
+                scale = insetScale * (maxZoom - (maxZoom - 1) * easeOut);
+                pinkGlowAlpha = Math.max(0.22, 1 - progress * 0.72);
+                const activeR = Math.max(14, Math.round(maxRadius * (0.45 + 0.55 * cornerPulse)));
+                activeStageVideo.style.borderRadius = `${activeR}px`;
+                activeStageVideo.style.boxShadow = `0 0 ${24 * pinkGlowAlpha}px rgba(236, 72, 153, ${0.85 * pinkGlowAlpha}), inset 0 0 ${18 * pinkGlowAlpha}px rgba(244, 114, 182, ${0.65 * pinkGlowAlpha})`;
+
+                stageContainer.style.background = `radial-gradient(circle at center, rgba(255,245,252,${0.12 * pinkGlowAlpha}) 0%, rgba(244,114,182,${0.32 * pinkGlowAlpha}) 62%, rgba(217,70,239,${0.78 * pinkGlowAlpha}) 100%)`;
+                flashOverlay.style.background = 'radial-gradient(circle at center, rgba(255,255,255,0) 48%, rgba(240,171,252,0.55) 84%, rgba(232,121,249,0.92) 100%)';
+                flashOverlay.style.boxShadow = 'inset 0 0 28px rgba(236, 72, 153, 0.95)';
+                flashOverlay.style.opacity = pinkGlowAlpha.toString();
+            } else {
+                // Apply smooth rounded corners on all other transition styles when switching keyframes
+                if (currentRadiusPx > 0) {
+                    const cardScale = 1 - 0.06 * cornerPulse;
+                    scale *= cardScale;
+                    activeStageVideo.style.borderRadius = `${currentRadiusPx}px`;
+                    activeStageVideo.style.boxShadow = `0 8px 24px rgba(0, 0, 0, ${0.55 * cornerPulse})`;
+                }
+
+                if (style === 'zoomOut') {
+                    scale *= maxZoom - (maxZoom - 1) * easeOut;
+                } else if (style === 'zoomIn') {
+                    scale *= 1 + (maxZoom - 1) * easeOut;
+                } else if (style === 'beatBounce') {
+                    scale *= 1 + (maxZoom - 1) * Math.sin(progress * Math.PI);
+                } else if (style === 'bassShake') {
+                    const intensity = (1 - progress) * 14;
+                    offsetX = (Math.random() - 0.5) * intensity;
+                    offsetY = (Math.random() - 0.5) * intensity;
+                    scale *= 1.08;
+                } else if (style === 'whiteFlash') {
+                    scale *= maxZoom - (maxZoom - 1) * easeOut;
+                    flashAlpha = Math.max(0, (1 - progress * 2) * 0.75);
+                    flashOverlay.style.opacity = flashAlpha.toString();
+                } else if (style === 'tiltZoom') {
+                    scale *= maxZoom - (maxZoom - 1) * easeOut;
+                    rotationDeg = (1 - easeOut) * 5 * (slotIdx % 2 === 0 ? 1 : -1);
+                } else if (style === 'whipZoom') {
+                    scale *= 1 + (maxZoom * 1.4 - 1) * (1 - Math.pow(1 - progress, 5));
+                } else if (style === 'slowCreep') {
+                    scale *= 1 + (maxZoom - 1) * (elapsed / slotLen);
+                }
             }
 
             activeStageVideo.style.transform = `translate3d(${offsetX}px, ${offsetY}px, 0) rotate(${rotationDeg}deg) scale(${scale})`;
 
-            // Mirror frame to recording canvas with Frame-Hold Cache (Eliminates black frames during keyframe seeks)
+            // Mirror frame to recording canvas with Frame-Hold Cache + Rounded Corners + Pink Glow Frame
             if (state.isRecordingExport) {
                 const cw = previewCanvas.width;
                 const ch = previewCanvas.height;
@@ -1583,17 +1682,37 @@
                         : 1;
 
                     if (fadeAlpha >= 0.99) {
-                        prevCtx.fillStyle = '#000';
+                        prevCtx.fillStyle = style === 'pinkGlowFrame' ? '#2e1029' : '#000';
                         prevCtx.fillRect(0, 0, cw, ch);
                     }
+
+                    // Draw soft pink radial backdrop when Pink Glow Frame is active
+                    if (style === 'pinkGlowFrame') {
+                        drawPinkGlowFrameToCanvas(prevCtx, cw, ch, pinkGlowAlpha * 0.85);
+                    }
+
+                    const exportRadius = style === 'pinkGlowFrame'
+                        ? Math.max(22, Math.round(maxRadius * 1.6 * (0.45 + 0.55 * cornerPulse)))
+                        : Math.round(currentRadiusPx * 1.6);
 
                     prevCtx.save();
                     prevCtx.globalAlpha = fadeAlpha;
                     prevCtx.translate(cw / 2 + offsetX, ch / 2 + offsetY);
                     prevCtx.rotate((rotationDeg * Math.PI) / 180);
                     prevCtx.scale(scale, scale);
+
+                    if (exportRadius > 0) {
+                        traceRoundedRectPath(prevCtx, -cw / 2, -ch / 2, cw, ch, exportRadius);
+                        prevCtx.clip();
+                    }
+
                     prevCtx.drawImage(lastFrameCanvas, -cw / 2, -ch / 2, cw, ch);
                     prevCtx.restore();
+
+                    // Outer Pink Glow Frame Tunnel Overlay on top of rounded video
+                    if (style === 'pinkGlowFrame') {
+                        drawPinkGlowFrameToCanvas(prevCtx, cw, ch, pinkGlowAlpha);
+                    }
                 }
 
                 if (flashAlpha > 0) {
@@ -1631,6 +1750,7 @@
                 slotAssignments: state.slotAssignments,
                 fx: {
                     style: document.getElementById('transitionStyle').value,
+                    cornerRadius: document.getElementById('cornerRadius').value,
                     zoom: document.getElementById('zoomPercent').value,
                     zoomDur: document.getElementById('zoomDuration').value,
                     fadeDur: document.getElementById('fadeDuration').value
@@ -1659,7 +1779,11 @@
                 if (data.pins) state.pins = data.pins;
                 if (data.slotAssignments) state.slotAssignments = data.slotAssignments;
                 if (data.fx) {
-                    document.getElementById('transitionStyle').value = data.fx.style || 'zoomOut';
+                    document.getElementById('transitionStyle').value = data.fx.style || 'pinkGlowFrame';
+                    if (data.fx.cornerRadius !== undefined) {
+                        document.getElementById('cornerRadius').value = data.fx.cornerRadius;
+                        document.getElementById('cornerRadiusDisplay').innerText = data.fx.cornerRadius + 'px';
+                    }
                     document.getElementById('zoomPercent').value = data.fx.zoom || 120;
                     document.getElementById('zoomValDisplay').innerText = (data.fx.zoom || 120) + '%';
                     document.getElementById('zoomDuration').value = data.fx.zoomDur || 0.4;
