@@ -171,10 +171,38 @@
     <!-- Tab Content Area -->
     <main class="flex-1 overflow-y-auto p-3 bg-zinc-950">
         
-        <!-- TAB 1: Video Gallery -->
+        <!-- TAB 1: Video Gallery & Multi-Scene Auto Fill -->
         <div id="panel-gallery" class="space-y-3">
-            <div class="flex items-center justify-between">
-                <p class="text-[11px] text-zinc-400">แตะคลิปให้ขึ้นกรอบสีชมพู แล้วกดปุ่ม <strong class="text-violet-400">ใส่คลิป</strong></p>
+            <!-- Auto Fill Multi-Scene Panel -->
+            <div class="bg-zinc-900/95 p-2.5 rounded-xl border border-violet-500/30 space-y-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-violet-400 flex items-center gap-1">
+                        <span>🪄</span> Fill Auto (เติมคลิปสลับฉากอัตโนมัติ)
+                    </span>
+                    <button onclick="clearAllSlotAssignments()" class="px-2 py-0.5 bg-zinc-800 hover:bg-rose-950 text-zinc-400 hover:text-rose-400 rounded text-[10px] border border-zinc-700">
+                        ล้างคลิปทุกช่อง
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-1.5">
+                    <select id="autoFillMode" class="flex-1 bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1.5 text-[11px] text-zinc-200 outline-none focus:border-violet-500">
+                        <option value="round_robin">🔄 สลับฉากเรียงตามลำดับ (1 → 2 → 3...)</option>
+                        <option value="random_no_repeat">🎲 สุ่มสลับฉาก (ไม่ซ้ำคลิปติดกัน)</option>
+                        <option value="selected_only">🎯 เติมเฉพาะคลิปที่เลือกอยู่ทุกช่อง</option>
+                    </select>
+                    <button onclick="autoFillSlots()" class="px-3 py-1.5 bg-gradient-to-r from-violet-600 to-pink-600 active:scale-95 rounded-lg text-xs font-bold text-white shadow-md shrink-0">
+                        ⚡ Fill Auto
+                    </button>
+                </div>
+
+                <label class="flex items-center gap-1.5 text-[10px] text-zinc-400 cursor-pointer">
+                    <input type="checkbox" id="autoFillEmptyOnly" checked class="accent-pink-500 rounded">
+                    <span>เติมเฉพาะช่องที่ยังว่าง (ไม่ทับช่องที่ใส่คลิปไว้แล้ว)</span>
+                </label>
+            </div>
+
+            <div class="flex items-center justify-between pt-0.5">
+                <p class="text-[11px] text-zinc-400">เพิ่มหลายคลิปเพื่อใช้สลับฉาก หรือแตะเลือกใส่ทีละช่อง</p>
                 <div class="relative overflow-hidden px-3 py-1.5 bg-pink-600/20 text-pink-400 border border-pink-500/40 rounded-lg text-xs font-medium active:scale-95 transition">
                     + เพิ่มคลิป
                     <input type="file" id="videoUpload" accept="video/*" multiple class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
@@ -188,40 +216,41 @@
 
         <!-- TAB 2: Beat & Speed Settings -->
         <div id="panel-beat" class="hidden space-y-4">
-            <!-- Auto Beat Drum Generator -->
-            <div class="bg-gradient-to-br from-zinc-900 to-zinc-900/80 p-3 rounded-xl border border-pink-500/30 space-y-2.5">
+            <!-- Drum-Only Auto Beat Generator (Anti-Sub-Bass + Rest Skip) -->
+            <div class="bg-gradient-to-br from-zinc-900 to-zinc-900/80 p-3 rounded-xl border border-pink-500/30 space-y-3">
                 <div class="flex items-center justify-between">
                     <label class="text-xs font-bold text-pink-400 flex items-center gap-1.5">
-                        <span>🥁</span> Auto Beat Drum (จัดจังหวะอัตโนมัติ)
+                        <span>🥁</span> Auto Beat Drum (จับเฉพาะเสียงกลอง)
                     </label>
                     <button onclick="clearAllPins()" class="px-2 py-1 bg-zinc-800 hover:bg-rose-950 text-rose-400 border border-zinc-700 rounded-md text-[10px] font-medium active:scale-95">
                         ล้างหมุดทั้งหมด
                     </button>
                 </div>
 
-                <div class="space-y-2">
+                <p class="text-[10px] text-zinc-400 leading-relaxed">
+                    ตัดเสียง Sub-bass รัวออก จับเฉพาะหัวกระแทกกลองจริง (Punch/Transient) และเว้นช่วงพักเพลงให้อัตโนมัติ
+                </p>
+
+                <div class="space-y-2.5">
                     <div>
-                        <label class="text-[11px] text-zinc-400 block mb-1">รูปแบบจังหวะช่วงพัก / Build-up & กลองต่อเนื่อง:</label>
-                        <select id="autoBeatPattern" class="w-full bg-zinc-950 border border-zinc-700 rounded-lg p-2 text-xs text-zinc-200 focus:border-pink-500 outline-none">
-                            <option value="hybrid_syncopated">🔥 ออโต้ผสม: พักเว้น 1/2-1/4 (1-2-123) + กลองคร่อม (1-2-3-4-567-8)</option>
-                            <option value="syncopated_offbeat">⚡ เน้นจังหวะคร่อมกลอง (1--2--3-45-6--7--8) + รัวท้ายห้อง</option>
-                            <option value="buildup_triplets">🚀 เน้นช่วงพัก & Build-up (เว้น 1/2, 1/4 สลับรัว 1-2-123-1-2-123)</option>
-                            <option value="pure_drum_transient">🎯 จับเฉพาะหัวกระเดื่องกลองหนักจริงตามคลื่นเสียง</option>
-                        </select>
+                        <div class="flex justify-between text-[11px] text-zinc-300 mb-1">
+                            <span>ความไวจับหัวกลอง (ตัด Sub-bass รัว)</span>
+                            <span id="drumSensDisplay" class="text-pink-400 font-bold">50%</span>
+                        </div>
+                        <input type="range" id="drumSensitivity" min="15" max="85" value="50" oninput="document.getElementById('drumSensDisplay').innerText = this.value + '%'">
                     </div>
 
-                    <div class="flex items-center justify-between gap-2">
-                        <div class="flex-1">
-                            <div class="flex justify-between text-[10px] text-zinc-400 mb-1">
-                                <span>ความไวจับเสียงกลอง</span>
-                                <span id="drumSensDisplay" class="text-pink-400 font-bold">55%</span>
-                            </div>
-                            <input type="range" id="drumSensitivity" min="20" max="90" value="55" oninput="document.getElementById('drumSensDisplay').innerText = this.value + '%'">
+                    <div>
+                        <div class="flex justify-between text-[11px] text-zinc-300 mb-1">
+                            <span>ระยะห่างขั้นต่ำระหว่างหมุด (กันปักรัว)</span>
+                            <span id="minGapDisplay" class="text-pink-400 font-bold">0.45 วิ</span>
                         </div>
-                        <button onclick="runAutoBeatDrum()" class="px-3.5 py-2.5 bg-gradient-to-r from-pink-600 to-violet-600 active:scale-95 rounded-xl text-xs font-bold text-white shadow-md shadow-pink-600/20 shrink-0">
-                            ✨ ปักหมุดอัตโนมัติ
-                        </button>
+                        <input type="range" id="drumMinGap" min="0.25" max="1.20" step="0.05" value="0.45" oninput="document.getElementById('minGapDisplay').innerText = parseFloat(this.value).toFixed(2) + ' วิ'">
                     </div>
+
+                    <button onclick="runAutoBeatDrum()" class="w-full py-2.5 bg-gradient-to-r from-pink-600 to-violet-600 active:scale-95 rounded-xl text-xs font-bold text-white shadow-md shadow-pink-600/20 flex items-center justify-center gap-1.5">
+                        <span>✨</span> ปักหมุดตามเสียงกลอง (เว้นช่วงพัก)
+                    </button>
                 </div>
             </div>
 
@@ -596,7 +625,6 @@
                     if (d && !isNaN(d) && isFinite(d) && d > 0) {
                         finish(d);
                     } else if (d === Infinity) {
-                        // VBR / streamed MP3 without Xing header: seek far to force duration calculation
                         try {
                             audioPlayer.currentTime = 1e9;
                             setTimeout(() => {
@@ -653,7 +681,6 @@
                 state.audioCtx.resume().catch(() => {});
             }
 
-            // Read raw bytes into explicit MIME Blob so Android content:// files without MIME type always decode
             let rawArrayBuf = null;
             let typedBlobUrl = '';
             try {
@@ -671,13 +698,11 @@
                 const safeBlob = new Blob([rawArrayBuf], { type: inferredType });
                 typedBlobUrl = URL.createObjectURL(safeBlob);
             } catch (readErr) {
-                console.warn('ArrayBuffer read fallback to direct File URL:', readErr);
                 typedBlobUrl = URL.createObjectURL(file);
             }
 
             inputEl.value = '';
 
-            // 1) Decode via Web Audio API for exact waveform & Auto Beat Drum energy analysis
             let decodedBuffer = null;
             if (rawArrayBuf && state.audioCtx) {
                 try {
@@ -687,9 +712,7 @@
                             res.then(resolve).catch(reject);
                         }
                     });
-                } catch (decodeErr) {
-                    console.warn('Web Audio decodeAudioData skipped, using native HTML5 audio:', decodeErr);
-                }
+                } catch (decodeErr) {}
             }
 
             let finalDuration = 0;
@@ -699,12 +722,10 @@
                 audioPlayer.removeAttribute('src');
                 audioPlayer.load();
             } else {
-                // 2) Native HTML5 <audio> fallback (Handles custom MP3 bitrates/headers that Web Audio rejects)
                 const probedDur = await probeAudioElementDuration(typedBlobUrl, 4500);
                 if (probedDur > 0) {
                     finalDuration = probedDur;
                     state.useWebAudioPlayback = false;
-                    // Route HTMLAudioElement into WebAudio stream destination so export recording captures sound
                     if (state.audioCtx && state.audioStreamDest && !state.mediaElemSourceNode) {
                         try {
                             state.mediaElemSourceNode = state.audioCtx.createMediaElementSource(audioPlayer);
@@ -868,7 +889,7 @@
             drawWaveform();
         }
 
-        // --- Auto Beat Drum Engine (Rest/Build-up 1/2, 1/4, 1-2-123 + Syncopated Off-Beat Drum Patterns) ---
+        // --- Drum-Only Auto Beat Engine (Filters out sustained Sub-bass & skips Rest sections) ---
         function clearAllPins() {
             if (!state.audioLoaded) return;
             state.pins = [0, state.duration];
@@ -878,71 +899,65 @@
             showToast('🗑️ ล้างหมุดทั้งหมดแล้ว');
         }
 
-        function computeBassEnergyCurve() {
-            const stepSec = 0.02; // 20ms resolution
+        function computeDrumTransientCurve() {
+            const stepSec = 0.015; // 15ms precision for sharp drum attack
             const totalSteps = Math.max(1, Math.floor(state.duration / stepSec));
-            const energies = new Float32Array(totalSteps);
+            const punchEnergy = new Float32Array(totalSteps);
+            const totalEnergy = new Float32Array(totalSteps);
 
             if (state.audioBuffer) {
                 const raw = state.audioBuffer.getChannelData(0);
                 const sr = state.audioBuffer.sampleRate;
                 const samplesPerStep = Math.max(1, Math.floor(sr * stepSec));
-                const rc = 1.0 / (2.0 * Math.PI * 150);
+
+                // Band-pass filter (65Hz - 220Hz):
+                // Cuts ultra-low sustained Sub-bass rumble (<65Hz) while keeping Kick Drum punch & Snare body
+                const hpRc = 1.0 / (2.0 * Math.PI * 65);
+                const lpRc = 1.0 / (2.0 * Math.PI * 220);
                 const dt = 1.0 / sr;
-                const alpha = dt / (rc + dt);
-                let lp = 0;
+                const hpAlpha = hpRc / (hpRc + dt);
+                const lpAlpha = dt / (lpRc + dt);
+
+                let hpOut = 0, prevIn = 0, lpOut = 0;
 
                 for (let s = 0; s < totalSteps; s++) {
                     const startIdx = s * samplesPerStep;
                     const endIdx = Math.min(raw.length, startIdx + samplesPerStep);
-                    let sumSq = 0;
+                    let sumPunchSq = 0;
+                    let sumBroadSq = 0;
+
                     for (let i = startIdx; i < endIdx; i++) {
-                        lp = lp + alpha * (raw[i] - lp);
-                        sumSq += lp * lp;
+                        const x = raw[i];
+                        hpOut = hpAlpha * (hpOut + x - prevIn);
+                        prevIn = x;
+                        lpOut = lpOut + lpAlpha * (hpOut - lpOut);
+
+                        sumPunchSq += lpOut * lpOut;
+                        sumBroadSq += x * x;
                     }
-                    energies[s] = Math.sqrt(sumSq / Math.max(1, endIdx - startIdx));
+                    const count = Math.max(1, endIdx - startIdx);
+                    punchEnergy[s] = Math.sqrt(sumPunchSq / count);
+                    totalEnergy[s] = Math.sqrt(sumBroadSq / count);
                 }
             } else if (state.peaks.length > 0) {
                 for (let s = 0; s < totalSteps; s++) {
                     const pIdx = Math.min(state.peaks.length - 1, Math.floor((s * stepSec) * 50));
-                    energies[s] = state.peaks[pIdx] || 0;
+                    punchEnergy[s] = state.peaks[pIdx] || 0;
+                    totalEnergy[s] = punchEnergy[s];
                 }
             }
 
-            let maxE = 0.0001;
+            let maxP = 0.0001, maxT = 0.0001;
             for (let i = 0; i < totalSteps; i++) {
-                if (energies[i] > maxE) maxE = energies[i];
+                if (punchEnergy[i] > maxP) maxP = punchEnergy[i];
+                if (totalEnergy[i] > maxT) maxT = totalEnergy[i];
             }
             for (let i = 0; i < totalSteps; i++) {
-                energies[i] /= maxE;
+                punchEnergy[i] /= maxP;
+                totalEnergy[i] /= maxT;
             }
-            return { energies, stepSec };
-        }
 
-        function getWindowAvgEnergy(energies, stepSec, tStart, tEnd) {
-            const i0 = Math.max(0, Math.floor(tStart / stepSec));
-            const i1 = Math.min(energies.length - 1, Math.ceil(tEnd / stepSec));
-            if (i1 <= i0) return energies[i0] || 0;
-            let sum = 0;
-            for (let i = i0; i <= i1; i++) sum += energies[i];
-            return sum / (i1 - i0 + 1);
-        }
-
-        function snapToNearestTransient(energies, stepSec, targetT, searchRadius) {
-            const centerIdx = Math.round(targetT / stepSec);
-            const radSteps = Math.max(1, Math.round(searchRadius / stepSec));
-            let bestIdx = centerIdx;
-            let bestScore = -1;
-
-            for (let idx = Math.max(1, centerIdx - radSteps); idx <= Math.min(energies.length - 1, centerIdx + radSteps); idx++) {
-                const onset = Math.max(0, energies[idx] - energies[idx - 1]);
-                const score = energies[idx] * 0.65 + onset * 1.35;
-                if (score > bestScore) {
-                    bestScore = score;
-                    bestIdx = idx;
-                }
-            }
-            return Number((bestIdx * stepSec).toFixed(3));
+            return { punchEnergy, totalEnergy, stepSec };
         }
 
         function runAutoBeatDrum() {
@@ -951,107 +966,65 @@
                 return;
             }
 
-            const pattern = document.getElementById('autoBeatPattern').value;
-            const sensVal = parseInt(document.getElementById('drumSensitivity').value) || 55;
-            const sensitivity = sensVal / 100;
-            const beatDur = 60 / state.bpm;
-            const barDur = beatDur * 4;
+            const sensVal = parseInt(document.getElementById('drumSensitivity').value) || 50;
+            const sensitivity = sensVal / 100; // 0.15 .. 0.85
+            const minGap = parseFloat(document.getElementById('drumMinGap').value) || 0.45;
 
-            const { energies, stepSec } = computeBassEnergyCurve();
+            const { punchEnergy, totalEnergy, stepSec } = computeDrumTransientCurve();
+            const totalSteps = punchEnergy.length;
 
-            let globalSum = 0;
-            for (let i = 0; i < energies.length; i++) globalSum += energies[i];
-            const globalAvg = Math.max(0.05, globalSum / energies.length);
-            const restThreshold = globalAvg * (1.15 - sensitivity * 0.45);
+            // Compute global energy baseline to skip Rest / Quiet sections completely
+            let sumPunch = 0, sumTotal = 0;
+            for (let i = 0; i < totalSteps; i++) {
+                sumPunch += punchEnergy[i];
+                sumTotal += totalEnergy[i];
+            }
+            const avgPunch = Math.max(0.04, sumPunch / totalSteps);
+            const avgTotal = Math.max(0.04, sumTotal / totalSteps);
+
+            // Thresholds: higher sensitivity lowers threshold, lower sensitivity keeps only heavy kicks
+            const minActiveEnergy = avgTotal * (1.05 - sensitivity * 0.45);
+            const minDrumLevel = avgPunch * (1.35 - sensitivity * 0.65);
+            const minSharpJump = (0.16 - sensitivity * 0.11); // Rejects slow/sustained sub-bass swells
 
             const generatedPins = [0, state.duration];
-            const pushPin = (t) => {
-                if (t <= 0.08 || t >= state.duration - 0.08) return;
-                if (!generatedPins.some(p => Math.abs(p - t) < 0.07)) {
+            let lastPinTime = -minGap;
+
+            // Lookback window (~90ms = 6 steps) to measure sharp drum attack vs sustained sub-bass hum
+            const lookbackSteps = 6;
+            const localWinSteps = Math.max(10, Math.round(0.35 / stepSec));
+
+            for (let i = lookbackSteps; i < totalSteps - 2; i++) {
+                const t = i * stepSec;
+                if (t <= 0.12 || t >= state.duration - 0.12) continue;
+                if (t - lastPinTime < minGap) continue;
+
+                const curr = punchEnergy[i];
+
+                // Must be a local peak frame
+                if (curr < punchEnergy[i - 1] || curr <= punchEnergy[i + 1]) continue;
+
+                // 1) Skip Rest / Breakdown sections where overall section energy is quiet
+                let secSum = 0, secCount = 0;
+                for (let w = Math.max(0, i - localWinSteps); w <= Math.min(totalSteps - 1, i + localWinSteps); w++) {
+                    secSum += totalEnergy[w];
+                    secCount++;
+                }
+                const localSectionEnergy = secSum / Math.max(1, secCount);
+                if (localSectionEnergy < minActiveEnergy) continue;
+
+                // 2) Anti-Sub-Bass Check: Compare current peak against pre-hit floor (60-90ms earlier).
+                // Sustained sub-bass has high pre-hit floor (small jump); real drum kick has a sharp jump!
+                let preFloor = curr;
+                for (let b = 2; b <= lookbackSteps; b++) {
+                    if (punchEnergy[i - b] < preFloor) preFloor = punchEnergy[i - b];
+                }
+                const transientJump = curr - preFloor;
+
+                // Must exceed both absolute drum punch level and sharp transient attack jump
+                if (curr >= minDrumLevel && transientJump >= minSharpJump) {
                     generatedPins.push(Number(t.toFixed(3)));
-                }
-            };
-
-            if (pattern === 'pure_drum_transient') {
-                const minGap = Math.max(0.14, beatDur * 0.35);
-                let lastPin = -minGap;
-                const thresh = Math.max(0.12, (1.0 - sensitivity) * 0.65);
-
-                for (let i = 2; i < energies.length - 1; i++) {
-                    const t = i * stepSec;
-                    const curr = energies[i];
-                    const prev = Math.min(energies[i - 1], energies[i - 2]);
-                    const flux = curr - prev;
-
-                    if (curr >= energies[i - 1] && curr >= energies[i + 1] && flux > thresh * 0.45 && curr > thresh) {
-                        if (t - lastPin >= minGap) {
-                            pushPin(t);
-                            lastPin = t;
-                        }
-                    }
-                }
-            } else {
-                const totalBars = Math.ceil(state.duration / barDur);
-
-                for (let bar = 0; bar < totalBars; bar++) {
-                    const barStart = bar * barDur;
-                    const barEnd = Math.min(state.duration, barStart + barDur);
-                    const barEnergy = getWindowAvgEnergy(energies, stepSec, barStart, barEnd);
-                    const nextBarEnergy = getWindowAvgEnergy(energies, stepSec, barEnd, Math.min(state.duration, barEnd + barDur));
-
-                    const isRestOrQuiet = barEnergy < restThreshold;
-                    const isBuildingUp = isRestOrQuiet && (nextBarEnergy > barEnergy * 1.25 || bar % 4 === 3);
-
-                    let beatOffsets = [];
-
-                    if (pattern === 'buildup_triplets' || (pattern === 'hybrid_syncopated' && isRestOrQuiet)) {
-                        if (isBuildingUp) {
-                            beatOffsets = [
-                                0.0,
-                                1.5,
-                                2.0, 2.25, 2.5,
-                                3.0,
-                                3.25, 3.5, 3.75
-                            ];
-                        } else {
-                            if (bar % 2 === 0) {
-                                beatOffsets = [0.0, 2.0, 3.0, 3.33, 3.66];
-                            } else {
-                                beatOffsets = [0.0, 1.5, 2.5, 2.75, 3.0];
-                            }
-                        }
-                    } else {
-                        if (bar % 2 === 0) {
-                            beatOffsets = [
-                                0.0,
-                                0.75,
-                                1.5,
-                                2.0, 2.25,
-                                2.75,
-                                3.25,
-                                3.75
-                            ];
-                        } else {
-                            beatOffsets = [
-                                0.0,
-                                0.5,
-                                1.0,
-                                1.5,
-                                2.0, 2.17, 2.34,
-                                2.75,
-                                3.25,
-                                3.66
-                            ];
-                        }
-                    }
-
-                    beatOffsets.forEach(bOff => {
-                        const rawT = barStart + bOff * beatDur;
-                        if (rawT < barEnd) {
-                            const snappedT = snapToNearestTransient(energies, stepSec, rawT, beatDur * 0.14);
-                            pushPin(snappedT);
-                        }
-                    });
+                    lastPinTime = t;
                 }
             }
 
@@ -1062,7 +1035,66 @@
             if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
             drawWaveform();
             renderPreviewFrame();
-            showToast(`🥁 ปักหมุด Auto Beat สำเร็จ (${state.pins.length - 1} ช่อง)`);
+            showToast(`🥁 ปักหมุดตามกลองสำเร็จ (${state.pins.length - 1} ช่อง)`);
+        }
+
+        // --- Multi-Scene Auto Fill System ---
+        function autoFillSlots() {
+            if (state.videos.length === 0) {
+                showToast('กรุณาเพิ่มคลิปในคลังวิดีโอก่อนกด Fill Auto');
+                return;
+            }
+            const totalSlots = Math.max(1, state.pins.length - 1);
+            const mode = document.getElementById('autoFillMode').value;
+            const emptyOnly = document.getElementById('autoFillEmptyOnly').checked;
+
+            let filledCount = 0;
+            let lastUsedVidId = null;
+            let seqCursor = 0;
+
+            for (let s = 0; s < totalSlots; s++) {
+                if (emptyOnly && state.slotAssignments[s]) {
+                    lastUsedVidId = state.slotAssignments[s];
+                    continue;
+                }
+
+                let chosenVidId = null;
+
+                if (mode === 'selected_only') {
+                    chosenVidId = state.selectedVideoId || state.videos[0].id;
+                } else if (mode === 'random_no_repeat') {
+                    if (state.videos.length === 1) {
+                        chosenVidId = state.videos[0].id;
+                    } else {
+                        const candidates = state.videos.filter(v => v.id !== lastUsedVidId);
+                        const pick = candidates[Math.floor(Math.random() * candidates.length)];
+                        chosenVidId = pick.id;
+                    }
+                } else {
+                    // round_robin: cycle through all scenes cleanly (1 -> 2 -> 3...)
+                    chosenVidId = state.videos[seqCursor % state.videos.length].id;
+                    seqCursor++;
+                }
+
+                state.slotAssignments[s] = chosenVidId;
+                lastUsedVidId = chosenVidId;
+                filledCount++;
+            }
+
+            state.activeSlotIdx = -1;
+            if (navigator.vibrate) navigator.vibrate([25, 35, 25]);
+            drawWaveform();
+            renderPreviewFrame();
+            showToast(`🪄 Fill Auto เติมคลิปลง ${filledCount} ช่องเรียบร้อย!`);
+        }
+
+        function clearAllSlotAssignments() {
+            state.slotAssignments = {};
+            state.activeSlotIdx = -1;
+            activeStageVideo.pause();
+            drawWaveform();
+            renderPreviewFrame();
+            showToast('🗑️ ล้างคลิปออกจากทุกช่องแล้ว');
         }
 
         // --- Pins & Slots Management ---
@@ -1208,7 +1240,7 @@
             document.getElementById('clipCount').innerText = state.videos.length;
             grid.innerHTML = '';
 
-            state.videos.forEach(vid => {
+            state.videos.forEach((vid, idx) => {
                 const isSelected = vid.id === state.selectedVideoId;
                 const card = document.createElement('div');
                 card.className = `relative aspect-video bg-zinc-900 rounded-lg overflow-hidden border-2 cursor-pointer transition ${
@@ -1230,6 +1262,11 @@
                     placeholder.innerText = '🎬';
                     card.appendChild(placeholder);
                 }
+
+                const badge = document.createElement('span');
+                badge.className = 'absolute top-1 left-1 px-1.5 py-0.2 bg-black/75 rounded text-[9px] font-bold text-pink-400';
+                badge.innerText = `#${idx + 1}`;
+                card.appendChild(badge);
 
                 const label = document.createElement('div');
                 label.className = 'absolute bottom-0 inset-x-0 bg-black/75 px-1.5 py-0.5 text-[9px] truncate text-zinc-200';
@@ -1339,12 +1376,15 @@
                 const x2 = centerX + (state.pins[i + 1] - currentTime) * pxPerSec;
                 if (x2 < 0 || x1 > width) continue;
 
-                if (state.slotAssignments[i]) {
+                const assignedVidId = state.slotAssignments[i];
+                if (assignedVidId) {
+                    const vidIdx = state.videos.findIndex(v => v.id === assignedVidId);
                     waveCtx.fillStyle = 'rgba(139, 92, 246, 0.22)';
                     waveCtx.fillRect(x1, 0, x2 - x1, height);
                     waveCtx.fillStyle = '#c4b5fd';
                     waveCtx.font = '10px Kanit';
-                    waveCtx.fillText(`🎬 #${i + 1}`, Math.max(x1 + 4, 4), 12);
+                    const sceneTag = vidIdx >= 0 ? `ฉาก#${vidIdx + 1}` : `#${i + 1}`;
+                    waveCtx.fillText(`🎬 ${sceneTag}`, Math.max(x1 + 4, 4), 12);
                 }
             }
 
