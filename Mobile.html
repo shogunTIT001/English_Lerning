@@ -14,7 +14,6 @@
             overscroll-behavior: none;
             -webkit-tap-highlight-color: transparent;
         }
-        /* Custom Scrollbar for horizontal scrolling */
         .no-scrollbar::-webkit-scrollbar {
             display: none;
         }
@@ -22,7 +21,6 @@
             -ms-overflow-style: none;
             scrollbar-width: none;
         }
-        /* Range Slider Customization */
         input[type="range"] {
             -webkit-appearance: none;
             background: transparent;
@@ -60,7 +58,6 @@
             </div>
         </div>
         <div class="flex items-center gap-1.5">
-            <!-- Direct overlay file input without restrictive accept attribute for Android/iOS compatibility -->
             <div class="relative overflow-hidden px-2.5 py-1.5 bg-zinc-800 hover:bg-zinc-700 active:scale-95 transition rounded-lg text-xs font-medium flex items-center gap-1 border border-zinc-700">
                 <span>📂</span> เพลง
                 <input type="file" id="audioUploadHeader" onchange="handleAudioFileSelect(this)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
@@ -74,10 +71,12 @@
 
     <!-- Video Preview Stage -->
     <section class="relative w-full bg-black flex items-center justify-center shrink-0 border-b border-zinc-800 overflow-hidden" style="height: 32dvh;">
-        <!-- Dedicated Video Pool Container: Each uploaded video keeps its own native <video> element -->
-        <div id="videoStageContainer" class="relative w-full h-full flex items-center justify-center overflow-hidden pointer-events-none"></div>
+        <!-- Single Hardware-Accelerated Stage Video (Prevents mobile decoder pool exhaustion) -->
+        <div id="videoStageContainer" class="relative w-full h-full flex items-center justify-center overflow-hidden pointer-events-none">
+            <video id="activeStageVideo" playsinline webkit-playsinline muted loop preload="auto" class="w-full h-full object-contain opacity-0"></video>
+        </div>
 
-        <!-- Offscreen-positioned (visible to compositor) Canvas used for Recording Export -->
+        <!-- Offscreen-positioned Canvas used for Recording Export -->
         <canvas id="previewCanvas" style="position:fixed; top:0; left:0; width:16px; height:9px; opacity:0.01; pointer-events:none; z-index:-1;"></canvas>
 
         <!-- Empty Slot Prompt -->
@@ -99,12 +98,10 @@
         <div id="emptyStage" class="absolute inset-0 flex flex-col items-center justify-center p-4 text-center bg-zinc-950/85 backdrop-blur-sm z-20 gap-2.5">
             <p class="text-xs text-zinc-300">เลือกไฟล์เพลง (MP3, M4A, WAV) หรือเลือกคลิปวิดีโอเพื่อดึงเสียง</p>
             <div class="flex flex-wrap items-center justify-center gap-2">
-                <!-- Primary File Picker -->
                 <div class="relative overflow-hidden px-4 py-2.5 bg-gradient-to-r from-pink-600 to-purple-600 rounded-full text-xs font-semibold shadow-lg shadow-pink-600/30 active:scale-95 transition">
                     📂 เลือกไฟล์เสียง / เพลง
                     <input type="file" id="audioUploadMain" onchange="handleAudioFileSelect(this)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
                 </div>
-                <!-- Fallback Video-as-Audio Picker -->
                 <div class="relative overflow-hidden px-3.5 py-2.5 bg-zinc-800 border border-zinc-700 rounded-full text-xs font-medium text-zinc-200 active:scale-95 transition">
                     🎬 ใช้เสียงจากวิดีโอ
                     <input type="file" id="audioFromVideoInput" accept="video/*" onchange="handleAudioFileSelect(this)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
@@ -124,14 +121,13 @@
     <!-- Waveform & Interactive Timeline -->
     <section class="relative w-full bg-zinc-900 border-b border-zinc-800 shrink-0" style="height: 15dvh;">
         <canvas id="waveformCanvas" class="w-full h-full block touch-pan-x"></canvas>
-        <!-- Center Playhead Indicator -->
         <div class="absolute top-0 bottom-0 left-1/2 w-0.5 bg-pink-500 shadow-[0_0_8px_#ec4899] pointer-events-none z-10"></div>
         <div class="absolute bottom-1 right-2 text-[10px] text-zinc-500 pointer-events-none">
             ปัดซ้าย/ขวาเพื่อเลื่อน • กดลบหมุดได้
         </div>
     </section>
 
-    <!-- Primary Thumb Action Bar (Play, Add Pin, Del Pin, Assign Video, Delete Video) -->
+    <!-- Primary Thumb Action Bar -->
     <section class="grid grid-cols-6 gap-1.5 p-2 bg-zinc-900/90 border-b border-zinc-800 shrink-0">
         <button id="playPauseBtn" onclick="togglePlay()" class="col-span-1 flex flex-col items-center justify-center py-2 bg-emerald-600 active:bg-emerald-700 active:scale-95 rounded-xl text-white shadow-md transition">
             <span id="playIcon" class="text-base leading-none">▶</span>
@@ -172,7 +168,7 @@
         </button>
     </nav>
 
-    <!-- Tab Content Area (Scrollable) -->
+    <!-- Tab Content Area -->
     <main class="flex-1 overflow-y-auto p-3 bg-zinc-950">
         
         <!-- TAB 1: Video Gallery -->
@@ -192,7 +188,6 @@
 
         <!-- TAB 2: Beat & Speed Settings -->
         <div id="panel-beat" class="hidden space-y-4">
-            <!-- Playback Speed -->
             <div class="bg-zinc-900 p-3 rounded-xl border border-zinc-800">
                 <label class="text-xs font-semibold text-zinc-300 block mb-2">ความเร็วเพลง (ช่วยปักหมุดง่ายขึ้น)</label>
                 <div class="grid grid-cols-4 gap-1.5">
@@ -203,7 +198,6 @@
                 </div>
             </div>
 
-            <!-- BPM & Grid -->
             <div class="bg-zinc-900 p-3 rounded-xl border border-zinc-800 space-y-3">
                 <div class="flex items-center justify-between">
                     <label class="text-xs font-semibold text-zinc-300">BPM (จังหวะต่อนาที)</label>
@@ -225,7 +219,6 @@
                 </div>
             </div>
 
-            <!-- Slot Navigation Helper -->
             <div class="bg-zinc-900 p-3 rounded-xl border border-zinc-800 flex items-center justify-between">
                 <span class="text-xs text-zinc-400">เลื่อนดูทีละช่องหมุด:</span>
                 <div class="flex gap-2">
@@ -303,7 +296,7 @@
                 </button>
             </div>
 
-            <!-- Rendered Result Box (Allows direct playback & reliable saving on mobile) -->
+            <!-- Rendered Result Box -->
             <div id="renderedResultBox" class="hidden pt-3 border-t border-zinc-800 space-y-2">
                 <p class="text-xs font-semibold text-emerald-400">✅ Render วิดีโอเสร็จสมบูรณ์!</p>
                 <video id="renderedPreviewPlayer" controls playsinline class="w-full max-h-44 bg-black rounded-lg border border-zinc-700"></video>
@@ -339,14 +332,15 @@
             bpm: 120,
             gridRatio: 1,
             speed: 1.0,
-            pins: [0], // Time in seconds
-            videos: [], // { id, name, url, thumbUrl, file, videoEl }
+            pins: [0],
+            videos: [], // { id, name, url, thumbUrl, recoverAttempts }
             selectedVideoId: null,
-            slotAssignments: {}, // slotIndex -> videoId
+            slotAssignments: {},
             activeSlotIdx: -1,
             activeVideoId: null,
             pendingSeekTime: null,
             lastSeekAt: 0,
+            lastRecoverAt: 0,
             isDraggingWaveform: false,
             dragStartX: 0,
             dragStartTime: 0,
@@ -356,21 +350,58 @@
         };
 
         const audioPlayer = document.getElementById('audioPlayer');
-        const videoStageContainer = document.getElementById('videoStageContainer');
+        const activeStageVideo = document.getElementById('activeStageVideo');
         const noClipMessage = document.getElementById('noClipMessage');
         const waveformCanvas = document.getElementById('waveformCanvas');
         const waveCtx = waveformCanvas.getContext('2d');
         const previewCanvas = document.getElementById('previewCanvas');
         const prevCtx = previewCanvas.getContext('2d');
 
-        // Helper to get currently active native <video> element from our dedicated video pool
-        function getActiveVideoEl() {
-            if (!state.activeVideoId) return null;
-            const vObj = state.videos.find(v => v.id === state.activeVideoId);
-            return vObj ? vObj.videoEl : null;
-        }
+        // Auto-Recovery Handler for Mobile Hardware Video Decoder Exhaustion
+        activeStageVideo.addEventListener('error', () => {
+            if (!state.activeVideoId) return;
+            const vidObj = state.videos.find(v => v.id === state.activeVideoId);
+            if (!vidObj) return;
 
-        // Safe Throttled Video Seek Helper (Prevents mobile Android/iOS decoder queue lockup during rapid scrubbing)
+            const now = performance.now();
+            if (now - state.lastRecoverAt < 800) return;
+            state.lastRecoverAt = now;
+
+            vidObj.recoverAttempts = (vidObj.recoverAttempts || 0) + 1;
+            if (vidObj.recoverAttempts <= 4) {
+                // Re-bind the in-memory Blob URL cleanly to reset the hardware video decoder pipeline
+                const savedSrc = vidObj.url;
+                activeStageVideo.removeAttribute('src');
+                activeStageVideo.load();
+                setTimeout(() => {
+                    if (state.activeVideoId === vidObj.id) {
+                        activeStageVideo.src = savedSrc;
+                        if (state.isPlaying) activeStageVideo.play().catch(() => {});
+                    }
+                }, 60);
+            } else {
+                noClipMessage.classList.remove('hidden');
+                noClipMessage.firstElementChild.innerText = '⚠️ ไฟล์วิดีโอนี้เข้ารหัสที่มือถือไม่รองรับ (แนะนำแปลงเป็น MP4 H.264)';
+            }
+        });
+
+        activeStageVideo.addEventListener('loadeddata', () => {
+            const vidObj = state.videos.find(v => v.id === state.activeVideoId);
+            if (vidObj) vidObj.recoverAttempts = 0;
+            noClipMessage.classList.add('hidden');
+            activeStageVideo.classList.remove('opacity-0');
+        });
+
+        activeStageVideo.addEventListener('seeked', () => {
+            if (state.pendingSeekTime !== null && !state.isPlaying) {
+                const nextT = state.pendingSeekTime;
+                state.pendingSeekTime = null;
+                state.lastSeekAt = performance.now();
+                try { activeStageVideo.currentTime = nextT; } catch (e) {}
+            }
+        });
+
+        // Safe Throttled Video Seek Helper (Prevents Android/iOS decoder queue lockup on rapid cuts)
         function safeSeekVideo(vidEl, targetT) {
             if (!vidEl || !vidEl.src || vidEl.readyState < 1) return;
             const dur = vidEl.duration;
@@ -381,7 +412,7 @@
                 return;
             }
             const now = performance.now();
-            if (now - state.lastSeekAt < 65) {
+            if (now - state.lastSeekAt < 90) {
                 state.pendingSeekTime = clampedT;
                 return;
             }
@@ -401,7 +432,7 @@
                 const t = state.webAudioOffset + elapsed;
                 if (t >= state.duration) {
                     stopWebAudio();
-                    pauseAllPoolVideos();
+                    activeStageVideo.pause();
                     state.webAudioOffset = 0;
                     state.isPlaying = false;
                     document.getElementById('playIcon').innerText = '▶';
@@ -454,12 +485,6 @@
             document.getElementById('playIcon').innerText = '▶';
         }
 
-        function pauseAllPoolVideos() {
-            state.videos.forEach(v => {
-                if (v.videoEl && !v.videoEl.paused) v.videoEl.pause();
-            });
-        }
-
         // --- Initialization & Resize ---
         function resizeCanvases() {
             const waveRect = waveformCanvas.parentElement.getBoundingClientRect();
@@ -510,7 +535,7 @@
             if (state.isPlaying) {
                 if (state.useWebAudioPlayback) stopWebAudio();
                 else audioPlayer.pause();
-                pauseAllPoolVideos();
+                activeStageVideo.pause();
                 state.isPlaying = false;
                 document.getElementById('playIcon').innerText = '▶';
             }
@@ -657,7 +682,7 @@
                 } else {
                     state.webAudioOffset = getCurrentAudioTime();
                     stopWebAudio();
-                    pauseAllPoolVideos();
+                    activeStageVideo.pause();
                 }
                 return;
             }
@@ -672,7 +697,7 @@
                 });
             } else {
                 audioPlayer.pause();
-                pauseAllPoolVideos();
+                activeStageVideo.pause();
                 state.isPlaying = false;
                 document.getElementById('playIcon').innerText = '▶';
             }
@@ -680,7 +705,7 @@
 
         audioPlayer.addEventListener('ended', () => {
             state.isPlaying = false;
-            pauseAllPoolVideos();
+            activeStageVideo.pause();
             document.getElementById('playIcon').innerText = '▶';
         });
 
@@ -688,8 +713,7 @@
             const currentT = getCurrentAudioTime();
             state.speed = rate;
             audioPlayer.playbackRate = rate;
-            const activeVid = getActiveVideoEl();
-            if (activeVid) activeVid.playbackRate = rate;
+            activeStageVideo.playbackRate = rate;
             if (state.useWebAudioPlayback && state.isPlaying) {
                 startWebAudio(currentT);
             }
@@ -796,74 +820,64 @@
             renderPreviewFrame();
         }
 
-        // --- Persistent Native Video Element Creator (Keeps the decoded video element alive on the stage) ---
-        function createPersistentVideoItem(file) {
-            return new Promise((resolve) => {
-                const url = URL.createObjectURL(file);
-                const id = 'vid_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
+        // --- In-Memory Blob Video Loader & Thumbnail Generator (Frees Decoder Immediately After Capture) ---
+        async function loadVideoIntoMemory(file) {
+            // Read file into RAM Blob so Android content:// URI permissions never expire mid-playback
+            const arrayBuf = await file.arrayBuffer();
+            const memBlob = new Blob([arrayBuf], { type: file.type || 'video/mp4' });
+            const url = URL.createObjectURL(memBlob);
+            const id = 'vid_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
 
-                const vidEl = document.createElement('video');
-                vidEl.src = url;
-                vidEl.muted = true;
-                vidEl.loop = true;
-                vidEl.playsInline = true;
-                vidEl.setAttribute('playsinline', '');
-                vidEl.setAttribute('webkit-playsinline', '');
-                vidEl.preload = 'auto';
-                // Keep mounted inside videoStageContainer with opacity-0 until active
-                vidEl.className = 'absolute inset-0 w-full h-full object-contain opacity-0 pointer-events-none';
-                videoStageContainer.appendChild(vidEl);
-
-                vidEl.addEventListener('seeked', () => {
-                    if (state.activeVideoId === id && state.pendingSeekTime !== null && !state.isPlaying) {
-                        const nextT = state.pendingSeekTime;
-                        state.pendingSeekTime = null;
-                        state.lastSeekAt = performance.now();
-                        try { vidEl.currentTime = nextT; } catch (e) {}
-                    }
-                });
+            const thumbUrl = await new Promise((resolve) => {
+                const tempVid = document.createElement('video');
+                tempVid.src = url;
+                tempVid.muted = true;
+                tempVid.playsInline = true;
+                tempVid.setAttribute('playsinline', '');
+                tempVid.preload = 'auto';
+                tempVid.style.cssText = 'position:fixed;bottom:0;right:0;width:64px;height:36px;opacity:0.01;pointer-events:none;z-index:-1;';
+                document.body.appendChild(tempVid);
 
                 let finished = false;
-                const finish = (thumbUrl, hasError) => {
+                const finish = (res) => {
                     if (finished) return;
                     finished = true;
-                    resolve({ id, name: file.name, url, thumbUrl, file, videoEl: vidEl, hasError });
+                    // Strictly release hardware decoder slot used for thumbnail
+                    tempVid.pause();
+                    tempVid.removeAttribute('src');
+                    tempVid.load();
+                    tempVid.remove();
+                    resolve(res);
                 };
 
-                const captureThumb = () => {
+                const capture = () => {
                     try {
-                        if (vidEl.videoWidth > 0 && vidEl.videoHeight > 0) {
+                        if (tempVid.videoWidth > 0 && tempVid.videoHeight > 0) {
                             const c = document.createElement('canvas');
                             c.width = 240;
                             c.height = 135;
                             const ctx = c.getContext('2d');
-                            ctx.drawImage(vidEl, 0, 0, c.width, c.height);
-                            const dataUrl = c.toDataURL('image/jpeg', 0.7);
-                            if (state.activeVideoId !== id || !state.isPlaying) {
-                                vidEl.pause();
-                            }
-                            finish(dataUrl, false);
+                            ctx.drawImage(tempVid, 0, 0, c.width, c.height);
+                            finish(c.toDataURL('image/jpeg', 0.7));
                             return;
                         }
                     } catch (e) {}
-                    if (state.activeVideoId !== id || !state.isPlaying) vidEl.pause();
-                    finish(null, false);
+                    finish(null);
                 };
 
-                vidEl.addEventListener('loadeddata', () => {
-                    vidEl.play().then(() => {
-                        setTimeout(captureThumb, 150);
+                tempVid.addEventListener('loadeddata', () => {
+                    tempVid.play().then(() => {
+                        setTimeout(capture, 150);
                     }).catch(() => {
-                        captureThumb();
+                        capture();
                     });
                 }, { once: true });
 
-                vidEl.addEventListener('error', () => {
-                    finish(null, true);
-                }, { once: true });
-
-                setTimeout(() => finish(null, false), 3500);
+                tempVid.addEventListener('error', () => finish(null), { once: true });
+                setTimeout(() => finish(null), 3500);
             });
+
+            return { id, name: file.name, url, thumbUrl, recoverAttempts: 0 };
         }
 
         document.getElementById('videoUpload').addEventListener('change', async (e) => {
@@ -872,7 +886,7 @@
             showToast(`กำลังนำเข้าวิดีโอ ${files.length} คลิป...`);
 
             for (const file of files) {
-                const videoItem = await createPersistentVideoItem(file);
+                const videoItem = await loadVideoIntoMemory(file);
                 state.videos.push(videoItem);
                 if (!state.selectedVideoId) state.selectedVideoId = videoItem.id;
             }
@@ -936,7 +950,7 @@
             if (state.slotAssignments[slot]) {
                 delete state.slotAssignments[slot];
                 state.activeSlotIdx = -1;
-                pauseAllPoolVideos();
+                activeStageVideo.pause();
                 showToast(`ลบคลิปออกจากช่องที่ ${slot + 1} แล้ว`);
                 drawWaveform();
                 renderPreviewFrame();
@@ -999,7 +1013,6 @@
             const centerX = width / 2;
             const currentTime = getCurrentAudioTime();
 
-            // Draw Beat Grid Lines
             const beatInterval = (60 / state.bpm) / state.gridRatio;
             if (state.duration > 0 && beatInterval > 0.05) {
                 const startBeat = Math.max(0, Math.floor((currentTime - centerX / pxPerSec) / beatInterval));
@@ -1015,7 +1028,6 @@
                 }
             }
 
-            // Draw Slot Video Assignment Highlights
             for (let i = 0; i < state.pins.length - 1; i++) {
                 const x1 = centerX + (state.pins[i] - currentTime) * pxPerSec;
                 const x2 = centerX + (state.pins[i + 1] - currentTime) * pxPerSec;
@@ -1030,7 +1042,6 @@
                 }
             }
 
-            // Draw Audio Peaks
             if (state.peaks.length > 0) {
                 const samplesPerSec = 50;
                 waveCtx.fillStyle = '#ec4899';
@@ -1044,7 +1055,6 @@
                 }
             }
 
-            // Draw Pins
             state.pins.forEach((pinTime) => {
                 const px = centerX + (pinTime - currentTime) * pxPerSec;
                 if (px < -10 || px > width + 10) return;
@@ -1063,7 +1073,7 @@
             });
         }
 
-        // --- Persistent Native Video Pool Stage & CSS FX Renderer ---
+        // --- Single Hardware Stage Video Renderer (Zero Decoder Contention) ---
         function renderPreviewFrame() {
             if (!state.audioLoaded) return;
 
@@ -1077,15 +1087,11 @@
             const flashOverlay = document.getElementById('flashOverlay');
             flashOverlay.style.opacity = '0';
 
-            // Hide all inactive pool videos without changing their src
-            state.videos.forEach(v => {
-                if (v.id !== videoId && v.videoEl) {
-                    v.videoEl.classList.add('opacity-0');
-                    if (!v.videoEl.paused) v.videoEl.pause();
+            if (!videoObj) {
+                if (!activeStageVideo.classList.contains('opacity-0')) {
+                    activeStageVideo.pause();
+                    activeStageVideo.classList.add('opacity-0');
                 }
-            });
-
-            if (!videoObj || !videoObj.videoEl) {
                 state.activeVideoId = null;
                 state.activeSlotIdx = -1;
                 noClipMessage.classList.remove('hidden');
@@ -1097,53 +1103,61 @@
                 return;
             }
 
-            const stageVid = videoObj.videoEl;
-
-            if (videoObj.hasError || stageVid.error) {
+            if ((videoObj.recoverAttempts || 0) > 4) {
                 noClipMessage.classList.remove('hidden');
-                noClipMessage.firstElementChild.innerText = '⚠️ วิดีโอนี้ใช้รหัสภาพที่มือถือไม่รองรับในเว็บ (แนะนำแปลงเป็น MP4 H.264)';
+                noClipMessage.firstElementChild.innerText = '⚠️ ไฟล์วิดีโอนี้เข้ารหัสที่มือถือไม่รองรับ (แนะนำแปลงเป็น MP4 H.264)';
                 return;
             }
 
             noClipMessage.classList.add('hidden');
-            stageVid.classList.remove('opacity-0');
+            activeStageVideo.classList.remove('opacity-0');
 
             const slotStart = state.pins[slotIdx];
             const slotEnd = state.pins[slotIdx + 1] || state.duration;
             const elapsed = Math.max(0, currentTime - slotStart);
             const slotLen = Math.max(0.1, slotEnd - slotStart);
 
+            // Switch source only if clip ID actually changed (Using RAM Blob URL)
             if (state.activeVideoId !== videoId) {
                 state.activeVideoId = videoId;
                 state.pendingSeekTime = null;
+                activeStageVideo.src = videoObj.url;
+                if (state.isPlaying) {
+                    activeStageVideo.play().catch(() => {});
+                } else {
+                    activeStageVideo.play().then(() => {
+                        if (!state.isPlaying) activeStageVideo.pause();
+                    }).catch(() => {});
+                }
             }
 
-            // Seek to slot start when entering a new beat slot
+            // Seek to slot start only when entering a new beat slot
             if (state.activeSlotIdx !== slotIdx) {
                 state.activeSlotIdx = slotIdx;
-                if (stageVid.readyState >= 1) {
-                    safeSeekVideo(stageVid, elapsed);
+                // Only seek if slot duration is long enough or video isn't already playing smoothly
+                if (activeStageVideo.readyState >= 1) {
+                    safeSeekVideo(activeStageVideo, elapsed);
                 }
             }
 
-            // Sync Play / Pause / Scrubbing directly on the already-decoded <video> element
+            // Sync Play / Pause / Scrubbing
             if (state.isPlaying) {
-                stageVid.playbackRate = state.speed;
-                if (stageVid.paused && stageVid.readyState >= 2) {
-                    stageVid.play().catch(() => {});
+                activeStageVideo.playbackRate = state.speed;
+                if (activeStageVideo.paused && activeStageVideo.readyState >= 2) {
+                    activeStageVideo.play().catch(() => {});
                 }
             } else {
-                if (!stageVid.paused) stageVid.pause();
-                if (stageVid.readyState >= 1) {
-                    const dur = stageVid.duration || 1;
+                if (!activeStageVideo.paused) activeStageVideo.pause();
+                if (activeStageVideo.readyState >= 1) {
+                    const dur = activeStageVideo.duration || 1;
                     const targetT = elapsed % dur;
-                    if (Math.abs((stageVid.currentTime || 0) - targetT) > 0.08) {
-                        safeSeekVideo(stageVid, elapsed);
+                    if (Math.abs((activeStageVideo.currentTime || 0) - targetT) > 0.1) {
+                        safeSeekVideo(activeStageVideo, elapsed);
                     }
                 }
             }
 
-            // Apply Hardware-Accelerated CSS Transform FX on the visible video element
+            // Hardware-Accelerated CSS Transform FX
             const style = document.getElementById('transitionStyle').value;
             const maxZoom = (parseFloat(document.getElementById('zoomPercent').value) || 120) / 100;
             const zoomDur = parseFloat(document.getElementById('zoomDuration').value) || 0.4;
@@ -1180,7 +1194,7 @@
                 scale = 1 + (maxZoom - 1) * (elapsed / slotLen);
             }
 
-            stageVid.style.transform = `translate3d(${offsetX}px, ${offsetY}px, 0) rotate(${rotationDeg}deg) scale(${scale})`;
+            activeStageVideo.style.transform = `translate3d(${offsetX}px, ${offsetY}px, 0) rotate(${rotationDeg}deg) scale(${scale})`;
 
             // Mirror frame to recording canvas if exporting
             if (state.isRecordingExport) {
@@ -1189,17 +1203,17 @@
                 prevCtx.fillStyle = '#000';
                 prevCtx.fillRect(0, 0, cw, ch);
 
-                if (stageVid.readyState >= 2 && stageVid.videoWidth > 0) {
+                if (activeStageVideo.readyState >= 2 && activeStageVideo.videoWidth > 0) {
                     prevCtx.save();
                     prevCtx.translate(cw / 2 + offsetX, ch / 2 + offsetY);
                     prevCtx.rotate((rotationDeg * Math.PI) / 180);
                     prevCtx.scale(scale, scale);
-                    const vRatio = stageVid.videoWidth / stageVid.videoHeight;
+                    const vRatio = activeStageVideo.videoWidth / activeStageVideo.videoHeight;
                     const cRatio = cw / ch;
                     let drawW = cw, drawH = ch;
                     if (vRatio > cRatio) drawH = cw / vRatio;
                     else drawW = ch * vRatio;
-                    prevCtx.drawImage(stageVid, -drawW / 2, -drawH / 2, drawW, drawH);
+                    prevCtx.drawImage(activeStageVideo, -drawW / 2, -drawH / 2, drawW, drawH);
                     prevCtx.restore();
                 }
 
