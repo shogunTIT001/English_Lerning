@@ -42,6 +42,19 @@
             background: #27272a;
             border-radius: 3px;
         }
+        input[type="color"] {
+            -webkit-appearance: none;
+            border: none;
+            padding: 0;
+            background: transparent;
+        }
+        input[type="color"]::-webkit-color-swatch-wrapper {
+            padding: 0;
+        }
+        input[type="color"]::-webkit-color-swatch {
+            border: 2px solid #3f3f46;
+            border-radius: 8px;
+        }
     </style>
 </head>
 <body class="flex flex-col h-[100dvh] overflow-hidden select-none">
@@ -84,7 +97,10 @@
             <span class="text-xs text-zinc-400">ช่องที่ 1 (ยังไม่ได้ใส่คลิปวิดีโอ)</span>
         </div>
         
-        <!-- Flash & Pink Glow Frame Effect Overlay -->
+        <!-- Independent Glow Frame Tunnel Overlay -->
+        <div id="glowFrameOverlay" class="absolute inset-0 opacity-0 pointer-events-none z-10"></div>
+
+        <!-- White Flash Effect Overlay -->
         <div id="flashOverlay" class="absolute inset-0 bg-white opacity-0 pointer-events-none transition-opacity duration-75 z-10"></div>
 
         <!-- Recording Status Banner -->
@@ -297,13 +313,13 @@
             </div>
         </div>
 
-        <!-- TAB 3: Transition & Effects -->
+        <!-- TAB 3: Transition & Independent Glow Frame Effects -->
         <div id="panel-fx" class="hidden space-y-3">
+            <!-- Primary Motion Transition Style -->
             <div class="bg-zinc-900 p-3 rounded-xl border border-zinc-800 space-y-3">
                 <div>
-                    <label class="text-xs font-semibold text-zinc-300 block mb-1.5">สไตล์รอยต่อ (Transition Style)</label>
+                    <label class="text-xs font-semibold text-zinc-300 block mb-1.5">สไตล์รอยต่อหลัก (ใช้ร่วมกับ Glow Frame ได้ทุกแบบ)</label>
                     <select id="transitionStyle" onchange="renderPreviewFrame()" class="w-full bg-zinc-950 border border-zinc-700 rounded-lg p-2.5 text-xs text-white focus:border-pink-500 outline-none">
-                        <option value="pinkGlowFrame">🌸 Pink Glow Frame (กรอบเรืองแสงชมพู + มุมโค้ง)</option>
                         <option value="zoomOut">Zoom Out (พุ่งเข้าแล้วถอยรับจังหวะ)</option>
                         <option value="zoomIn">Zoom In (ซูมเจาะเข้าตามเวลา)</option>
                         <option value="beatBounce">Beat Bounce (เด้งกระแทก 1 ที)</option>
@@ -313,14 +329,6 @@
                         <option value="whipZoom">Whip Zoom (ซูมทะลุเข้าอย่างไว)</option>
                         <option value="slowCreep">Slow Creep (ซูมเข้าช้าๆ ตลอดช่อง)</option>
                     </select>
-                </div>
-
-                <div>
-                    <div class="flex justify-between text-xs mb-1">
-                        <span class="text-zinc-400">ความโค้งมุมตอนเปลี่ยน Keyframe</span>
-                        <span id="cornerRadiusDisplay" class="font-bold text-pink-400">28px</span>
-                    </div>
-                    <input type="range" id="cornerRadius" min="0" max="60" value="28" oninput="document.getElementById('cornerRadiusDisplay').innerText = this.value + 'px'; renderPreviewFrame();">
                 </div>
 
                 <div>
@@ -339,6 +347,61 @@
                     <div>
                         <label class="text-[11px] text-zinc-400 block mb-1">Fade รอยต่อ (วิ)</label>
                         <input type="number" id="fadeDuration" value="0.25" step="0.05" min="0" max="1.5" class="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-white">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Independent Glow Frame & Rounded Corner Overlay Module -->
+            <div class="bg-zinc-900 p-3 rounded-xl border border-pink-500/30 space-y-3">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <span class="text-base">✨</span>
+                        <div>
+                            <span class="text-xs font-bold text-pink-400 block leading-tight">Glow Frame + มุมโค้ง</span>
+                            <span class="text-[10px] text-zinc-400">เปิดซ้อนทับได้กับทุกสไตล์รอยต่อ</span>
+                        </div>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="glowFrameToggle" checked onchange="renderPreviewFrame()" class="sr-only peer">
+                        <div class="w-10 h-5 bg-zinc-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-pink-600"></div>
+                    </label>
+                </div>
+
+                <!-- Color Picker & Quick Color Swatches -->
+                <div class="space-y-1.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] text-zinc-300">สีแสงกรอบเรืองแสง (Glow Color)</span>
+                        <div class="flex items-center gap-1.5">
+                            <span id="glowColorHex" class="text-[10px] font-mono text-zinc-400 uppercase">#ec4899</span>
+                            <input type="color" id="glowFrameColor" value="#ec4899" oninput="setGlowColor(this.value)" class="w-7 h-7 cursor-pointer">
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 pt-0.5">
+                        <button type="button" onclick="setGlowColor('#ec4899')" class="w-6 h-6 rounded-full bg-[#ec4899] border border-white/30 active:scale-90 transition" title="ชมพูนีออน"></button>
+                        <button type="button" onclick="setGlowColor('#a855f7')" class="w-6 h-6 rounded-full bg-[#a855f7] border border-white/30 active:scale-90 transition" title="ม่วงไซเบอร์"></button>
+                        <button type="button" onclick="setGlowColor('#38bdf8')" class="w-6 h-6 rounded-full bg-[#38bdf8] border border-white/30 active:scale-90 transition" title="ฟ้าไอซ์บลู"></button>
+                        <button type="button" onclick="setGlowColor('#10b981')" class="w-6 h-6 rounded-full bg-[#10b981] border border-white/30 active:scale-90 transition" title="เขียวมรกต"></button>
+                        <button type="button" onclick="setGlowColor('#f59e0b')" class="w-6 h-6 rounded-full bg-[#f59e0b] border border-white/30 active:scale-90 transition" title="ทองอำพัน"></button>
+                        <button type="button" onclick="setGlowColor('#ef4444')" class="w-6 h-6 rounded-full bg-[#ef4444] border border-white/30 active:scale-90 transition" title="แดงเพลิง"></button>
+                        <button type="button" onclick="setGlowColor('#ffffff')" class="w-6 h-6 rounded-full bg-[#ffffff] border border-white/30 active:scale-90 transition" title="ขาวออร่า"></button>
+                    </div>
+                </div>
+
+                <!-- Glow Intensity & Corner Radius Sliders -->
+                <div class="grid grid-cols-2 gap-3 pt-1">
+                    <div>
+                        <div class="flex justify-between text-[11px] mb-1">
+                            <span class="text-zinc-400">ความสว่างแสงขอบ</span>
+                            <span id="glowIntensityDisplay" class="font-bold text-pink-400">85%</span>
+                        </div>
+                        <input type="range" id="glowIntensity" min="10" max="100" value="85" oninput="document.getElementById('glowIntensityDisplay').innerText = this.value + '%'; renderPreviewFrame();">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-[11px] mb-1">
+                            <span class="text-zinc-400">ความโค้งมุม</span>
+                            <span id="cornerRadiusDisplay" class="font-bold text-pink-400">28px</span>
+                        </div>
+                        <input type="range" id="cornerRadius" min="0" max="60" value="28" oninput="document.getElementById('cornerRadiusDisplay').innerText = this.value + 'px'; renderPreviewFrame();">
                     </div>
                 </div>
             </div>
@@ -901,7 +964,7 @@
             drawWaveform();
         }
 
-        // --- Drum-Only Auto Beat Engine (Onset-Aligned to Waveform Graph + Anti-Sub-Bass + Rest Skip) ---
+        // --- Drum-Only Auto Beat Engine ---
         function clearAllPins() {
             if (!state.audioLoaded) return;
             state.pins = [0, state.duration];
@@ -969,7 +1032,6 @@
             return { punchEnergy, totalEnergy, stepSec };
         }
 
-        // Align detected hit directly to the sharp rising edge of the visual pink waveform graph
         function snapToVisualGraphOnset(rawTime) {
             if (!state.peaks || state.peaks.length === 0) return rawTime;
             const samplesPerSec = 50;
@@ -1455,8 +1517,27 @@
             });
         }
 
-        // --- Helper: Draw Neon Pink Tunnel Frame & Rounded Video Clip on Canvas ---
-        function drawPinkGlowFrameToCanvas(ctx, cw, ch, glowIntensity) {
+        // --- Color & Glow Frame Helpers ---
+        function setGlowColor(hex) {
+            document.getElementById('glowFrameColor').value = hex;
+            document.getElementById('glowColorHex').innerText = hex;
+            renderPreviewFrame();
+        }
+
+        function hexToRgb(hex) {
+            const clean = (hex || '#ec4899').replace('#', '');
+            const full = clean.length === 3
+                ? clean.split('').map(c => c + c).join('')
+                : clean;
+            const num = parseInt(full, 16) || 0xec4899;
+            return {
+                r: (num >> 16) & 255,
+                g: (num >> 8) & 255,
+                b: num & 255
+            };
+        }
+
+        function drawCustomGlowFrameToCanvas(ctx, cw, ch, glowIntensity, rgb) {
             if (glowIntensity <= 0.01) return;
             ctx.save();
             const borderThick = Math.round(Math.min(cw, ch) * 0.14);
@@ -1465,15 +1546,14 @@
                 cw / 2, ch / 2, Math.max(cw, ch) * 0.68
             );
             grad.addColorStop(0, 'rgba(255, 255, 255, 0)');
-            grad.addColorStop(0.55, `rgba(244, 114, 182, ${0.18 * glowIntensity})`);
-            grad.addColorStop(0.85, `rgba(232, 121, 249, ${0.55 * glowIntensity})`);
-            grad.addColorStop(1, `rgba(217, 70, 239, ${0.88 * glowIntensity})`);
+            grad.addColorStop(0.55, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${0.20 * glowIntensity})`);
+            grad.addColorStop(0.85, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${0.58 * glowIntensity})`);
+            grad.addColorStop(1, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${0.90 * glowIntensity})`);
 
             ctx.fillStyle = grad;
             ctx.fillRect(0, 0, cw, ch);
 
-            // Inner glowing neon rim
-            ctx.strokeStyle = `rgba(240, 171, 252, ${0.9 * glowIntensity})`;
+            ctx.strokeStyle = `rgba(${Math.min(255, rgb.r + 35)}, ${Math.min(255, rgb.g + 35)}, ${Math.min(255, rgb.b + 35)}, ${0.92 * glowIntensity})`;
             ctx.lineWidth = borderThick * 0.35;
             ctx.strokeRect(0, 0, cw, ch);
             ctx.restore();
@@ -1494,7 +1574,7 @@
             ctx.closePath();
         }
 
-        // --- Single Hardware Stage Video Renderer with Rounded Corners & Pink Glow Frame ---
+        // --- Single Hardware Stage Video Renderer with Independent Glow Frame + All Transitions ---
         function renderPreviewFrame() {
             if (!state.audioLoaded) return;
 
@@ -1506,11 +1586,11 @@
             const videoId = state.slotAssignments[slotIdx];
             const videoObj = state.videos.find(v => v.id === videoId);
             const flashOverlay = document.getElementById('flashOverlay');
+            const glowFrameOverlay = document.getElementById('glowFrameOverlay');
             const stageContainer = document.getElementById('videoStageContainer');
+
             flashOverlay.style.opacity = '0';
-            flashOverlay.style.background = '#ffffff';
-            flashOverlay.style.boxShadow = 'none';
-            flashOverlay.style.borderRadius = '0px';
+            glowFrameOverlay.style.opacity = '0';
             activeStageVideo.style.borderRadius = '0px';
             activeStageVideo.style.boxShadow = 'none';
             stageContainer.style.background = 'transparent';
@@ -1586,77 +1666,80 @@
                 }
             }
 
-            // Hardware-Accelerated CSS Transform + Rounded Corner Keyframe Morph
+            // 1. Primary Transition Motion Math (Works for all styles)
             const style = document.getElementById('transitionStyle').value;
             const maxZoom = (parseFloat(document.getElementById('zoomPercent').value) || 120) / 100;
             const zoomDur = parseFloat(document.getElementById('zoomDuration').value) || 0.4;
             const fadeDur = parseFloat(document.getElementById('fadeDuration').value) || 0;
-            const maxRadius = parseFloat(document.getElementById('cornerRadius').value) || 0;
 
             const progress = Math.min(1, elapsed / zoomDur);
             const easeOut = 1 - Math.pow(1 - progress, 3);
-
-            // Smooth rounded corner pulse on every keyframe transition (peaks at keyframe start, settles smoothly)
-            const cornerPulse = Math.pow(1 - progress, 1.6);
-            const currentRadiusPx = Math.round(maxRadius * cornerPulse);
 
             let scale = 1.0;
             let rotationDeg = 0;
             let offsetX = 0;
             let offsetY = 0;
             let flashAlpha = 0;
-            let pinkGlowAlpha = 0;
 
-            if (style === 'pinkGlowFrame') {
-                // Signature Pink Neon Vignette Tunnel + Rounded Keyframe Card Inset + Beat Pop
-                const insetScale = 0.88 + 0.12 * easeOut;
-                scale = insetScale * (maxZoom - (maxZoom - 1) * easeOut);
-                pinkGlowAlpha = Math.max(0.22, 1 - progress * 0.72);
-                const activeR = Math.max(14, Math.round(maxRadius * (0.45 + 0.55 * cornerPulse)));
-                activeStageVideo.style.borderRadius = `${activeR}px`;
-                activeStageVideo.style.boxShadow = `0 0 ${24 * pinkGlowAlpha}px rgba(236, 72, 153, ${0.85 * pinkGlowAlpha}), inset 0 0 ${18 * pinkGlowAlpha}px rgba(244, 114, 182, ${0.65 * pinkGlowAlpha})`;
+            if (style === 'zoomOut') {
+                scale = maxZoom - (maxZoom - 1) * easeOut;
+            } else if (style === 'zoomIn') {
+                scale = 1 + (maxZoom - 1) * easeOut;
+            } else if (style === 'beatBounce') {
+                scale = 1 + (maxZoom - 1) * Math.sin(progress * Math.PI);
+            } else if (style === 'bassShake') {
+                const intensity = (1 - progress) * 14;
+                offsetX = (Math.random() - 0.5) * intensity;
+                offsetY = (Math.random() - 0.5) * intensity;
+                scale = 1.08;
+            } else if (style === 'whiteFlash') {
+                scale = maxZoom - (maxZoom - 1) * easeOut;
+                flashAlpha = Math.max(0, (1 - progress * 2) * 0.75);
+                flashOverlay.style.opacity = flashAlpha.toString();
+            } else if (style === 'tiltZoom') {
+                scale = maxZoom - (maxZoom - 1) * easeOut;
+                rotationDeg = (1 - easeOut) * 5 * (slotIdx % 2 === 0 ? 1 : -1);
+            } else if (style === 'whipZoom') {
+                scale = 1 + (maxZoom * 1.4 - 1) * (1 - Math.pow(1 - progress, 5));
+            } else if (style === 'slowCreep') {
+                scale = 1 + (maxZoom - 1) * (elapsed / slotLen);
+            }
 
-                stageContainer.style.background = `radial-gradient(circle at center, rgba(255,245,252,${0.12 * pinkGlowAlpha}) 0%, rgba(244,114,182,${0.32 * pinkGlowAlpha}) 62%, rgba(217,70,239,${0.78 * pinkGlowAlpha}) 100%)`;
-                flashOverlay.style.background = 'radial-gradient(circle at center, rgba(255,255,255,0) 48%, rgba(240,171,252,0.55) 84%, rgba(232,121,249,0.92) 100%)';
-                flashOverlay.style.boxShadow = 'inset 0 0 28px rgba(236, 72, 153, 0.95)';
-                flashOverlay.style.opacity = pinkGlowAlpha.toString();
-            } else {
-                // Apply smooth rounded corners on all other transition styles when switching keyframes
-                if (currentRadiusPx > 0) {
-                    const cardScale = 1 - 0.06 * cornerPulse;
-                    scale *= cardScale;
-                    activeStageVideo.style.borderRadius = `${currentRadiusPx}px`;
-                    activeStageVideo.style.boxShadow = `0 8px 24px rgba(0, 0, 0, ${0.55 * cornerPulse})`;
-                }
+            // 2. Independent Toggleable Glow Frame + Rounded Corner Overlay (Composited on top of ANY transition)
+            const isGlowEnabled = document.getElementById('glowFrameToggle').checked;
+            const glowColorHex = document.getElementById('glowFrameColor').value || '#ec4899';
+            const glowRgb = hexToRgb(glowColorHex);
+            const baseIntensity = (parseFloat(document.getElementById('glowIntensity').value) || 85) / 100;
+            const maxRadius = parseFloat(document.getElementById('cornerRadius').value) || 0;
 
-                if (style === 'zoomOut') {
-                    scale *= maxZoom - (maxZoom - 1) * easeOut;
-                } else if (style === 'zoomIn') {
-                    scale *= 1 + (maxZoom - 1) * easeOut;
-                } else if (style === 'beatBounce') {
-                    scale *= 1 + (maxZoom - 1) * Math.sin(progress * Math.PI);
-                } else if (style === 'bassShake') {
-                    const intensity = (1 - progress) * 14;
-                    offsetX = (Math.random() - 0.5) * intensity;
-                    offsetY = (Math.random() - 0.5) * intensity;
-                    scale *= 1.08;
-                } else if (style === 'whiteFlash') {
-                    scale *= maxZoom - (maxZoom - 1) * easeOut;
-                    flashAlpha = Math.max(0, (1 - progress * 2) * 0.75);
-                    flashOverlay.style.opacity = flashAlpha.toString();
-                } else if (style === 'tiltZoom') {
-                    scale *= maxZoom - (maxZoom - 1) * easeOut;
-                    rotationDeg = (1 - easeOut) * 5 * (slotIdx % 2 === 0 ? 1 : -1);
-                } else if (style === 'whipZoom') {
-                    scale *= 1 + (maxZoom * 1.4 - 1) * (1 - Math.pow(1 - progress, 5));
-                } else if (style === 'slowCreep') {
-                    scale *= 1 + (maxZoom - 1) * (elapsed / slotLen);
-                }
+            const cornerPulse = Math.pow(1 - progress, 1.6);
+            let activeRadiusPx = 0;
+            let activeGlowAlpha = 0;
+
+            if (isGlowEnabled) {
+                // Smooth card inset + rounded corner pulse on keyframe cut
+                const insetScale = 1 - 0.08 * cornerPulse;
+                scale *= insetScale;
+
+                activeRadiusPx = Math.round(maxRadius * (0.35 + 0.65 * cornerPulse));
+                activeGlowAlpha = baseIntensity * Math.max(0.25, 1 - progress * 0.68);
+
+                activeStageVideo.style.borderRadius = `${activeRadiusPx}px`;
+                activeStageVideo.style.boxShadow = `0 0 ${Math.round(26 * activeGlowAlpha)}px rgba(${glowRgb.r}, ${glowRgb.g}, ${glowRgb.b}, ${0.88 * activeGlowAlpha}), inset 0 0 ${Math.round(18 * activeGlowAlpha)}px rgba(${glowRgb.r}, ${glowRgb.g}, ${glowRgb.b}, ${0.65 * activeGlowAlpha})`;
+
+                stageContainer.style.background = `radial-gradient(circle at center, rgba(255,255,255,${0.08 * activeGlowAlpha}) 0%, rgba(${glowRgb.r},${glowRgb.g},${glowRgb.b},${0.30 * activeGlowAlpha}) 62%, rgba(${glowRgb.r},${glowRgb.g},${glowRgb.b},${0.78 * activeGlowAlpha}) 100%)`;
+
+                const lightR = Math.min(255, glowRgb.r + 45);
+                const lightG = Math.min(255, glowRgb.g + 45);
+                const lightB = Math.min(255, glowRgb.b + 45);
+                glowFrameOverlay.style.background = `radial-gradient(circle at center, rgba(255,255,255,0) 48%, rgba(${lightR},${lightG},${lightB},0.52) 84%, rgba(${glowRgb.r},${glowRgb.g},${glowRgb.b},0.92) 100%)`;
+                glowFrameOverlay.style.boxShadow = `inset 0 0 28px rgba(${glowRgb.r}, ${glowRgb.g}, ${glowRgb.b}, 0.95)`;
+                glowFrameOverlay.style.opacity = activeGlowAlpha.toString();
             }
 
             activeStageVideo.style.transform = `translate3d(${offsetX}px, ${offsetY}px, 0) rotate(${rotationDeg}deg) scale(${scale})`;
 
-            // Mirror frame to recording canvas with Frame-Hold Cache + Rounded Corners + Pink Glow Frame
+            // Mirror frame to recording canvas with Frame-Hold Cache + Independent Glow Frame
             if (state.isRecordingExport) {
                 const cw = previewCanvas.width;
                 const ch = previewCanvas.height;
@@ -1682,18 +1765,17 @@
                         : 1;
 
                     if (fadeAlpha >= 0.99) {
-                        prevCtx.fillStyle = style === 'pinkGlowFrame' ? '#2e1029' : '#000';
+                        prevCtx.fillStyle = isGlowEnabled
+                            ? `rgb(${Math.round(glowRgb.r * 0.18)}, ${Math.round(glowRgb.g * 0.18)}, ${Math.round(glowRgb.b * 0.18)})`
+                            : '#000';
                         prevCtx.fillRect(0, 0, cw, ch);
                     }
 
-                    // Draw soft pink radial backdrop when Pink Glow Frame is active
-                    if (style === 'pinkGlowFrame') {
-                        drawPinkGlowFrameToCanvas(prevCtx, cw, ch, pinkGlowAlpha * 0.85);
+                    if (isGlowEnabled) {
+                        drawCustomGlowFrameToCanvas(prevCtx, cw, ch, activeGlowAlpha * 0.85, glowRgb);
                     }
 
-                    const exportRadius = style === 'pinkGlowFrame'
-                        ? Math.max(22, Math.round(maxRadius * 1.6 * (0.45 + 0.55 * cornerPulse)))
-                        : Math.round(currentRadiusPx * 1.6);
+                    const exportRadius = isGlowEnabled ? Math.round(activeRadiusPx * 1.6) : 0;
 
                     prevCtx.save();
                     prevCtx.globalAlpha = fadeAlpha;
@@ -1709,9 +1791,8 @@
                     prevCtx.drawImage(lastFrameCanvas, -cw / 2, -ch / 2, cw, ch);
                     prevCtx.restore();
 
-                    // Outer Pink Glow Frame Tunnel Overlay on top of rounded video
-                    if (style === 'pinkGlowFrame') {
-                        drawPinkGlowFrameToCanvas(prevCtx, cw, ch, pinkGlowAlpha);
+                    if (isGlowEnabled) {
+                        drawCustomGlowFrameToCanvas(prevCtx, cw, ch, activeGlowAlpha, glowRgb);
                     }
                 }
 
@@ -1750,6 +1831,9 @@
                 slotAssignments: state.slotAssignments,
                 fx: {
                     style: document.getElementById('transitionStyle').value,
+                    glowEnabled: document.getElementById('glowFrameToggle').checked,
+                    glowColor: document.getElementById('glowFrameColor').value,
+                    glowIntensity: document.getElementById('glowIntensity').value,
                     cornerRadius: document.getElementById('cornerRadius').value,
                     zoom: document.getElementById('zoomPercent').value,
                     zoomDur: document.getElementById('zoomDuration').value,
@@ -1779,7 +1863,17 @@
                 if (data.pins) state.pins = data.pins;
                 if (data.slotAssignments) state.slotAssignments = data.slotAssignments;
                 if (data.fx) {
-                    document.getElementById('transitionStyle').value = data.fx.style || 'pinkGlowFrame';
+                    document.getElementById('transitionStyle').value = data.fx.style || 'zoomOut';
+                    if (data.fx.glowEnabled !== undefined) {
+                        document.getElementById('glowFrameToggle').checked = data.fx.glowEnabled;
+                    }
+                    if (data.fx.glowColor) {
+                        setGlowColor(data.fx.glowColor);
+                    }
+                    if (data.fx.glowIntensity !== undefined) {
+                        document.getElementById('glowIntensity').value = data.fx.glowIntensity;
+                        document.getElementById('glowIntensityDisplay').innerText = data.fx.glowIntensity + '%';
+                    }
                     if (data.fx.cornerRadius !== undefined) {
                         document.getElementById('cornerRadius').value = data.fx.cornerRadius;
                         document.getElementById('cornerRadiusDisplay').innerText = data.fx.cornerRadius + 'px';
