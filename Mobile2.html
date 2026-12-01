@@ -216,7 +216,7 @@
 
         <!-- TAB 2: Beat & Speed Settings -->
         <div id="panel-beat" class="hidden space-y-4">
-            <!-- Drum-Only Auto Beat Generator (Anti-Sub-Bass + Rest Skip) -->
+            <!-- Drum-Only Auto Beat Generator (Anti-Sub-Bass + Adaptive Peak Catcher) -->
             <div class="bg-gradient-to-br from-zinc-900 to-zinc-900/80 p-3 rounded-xl border border-pink-500/30 space-y-3">
                 <div class="flex items-center justify-between">
                     <label class="text-xs font-bold text-pink-400 flex items-center gap-1.5">
@@ -228,24 +228,24 @@
                 </div>
 
                 <p class="text-[10px] text-zinc-400 leading-relaxed">
-                    ตัดเสียง Sub-bass รัวออก จับเฉพาะหัวกระแทกกลองจริง (Punch/Transient) และเว้นช่วงพักเพลงให้อัตโนมัติ
+                    ตัดเสียง Sub-bass รัวออก จับหัวกระแทกกลองและสแนร์ตามระดับความดังจริงของแต่ละช่วงเพลง พร้อมเว้นช่วงพักอัตโนมัติ
                 </p>
 
                 <div class="space-y-2.5">
                     <div>
                         <div class="flex justify-between text-[11px] text-zinc-300 mb-1">
-                            <span>ความไวจับหัวกลอง (ตัด Sub-bass รัว)</span>
-                            <span id="drumSensDisplay" class="text-pink-400 font-bold">50%</span>
+                            <span>ความไวจับหัวกลอง (เพิ่มค่านี้หากบางลูกยังไม่ปัก)</span>
+                            <span id="drumSensDisplay" class="text-pink-400 font-bold">60%</span>
                         </div>
-                        <input type="range" id="drumSensitivity" min="15" max="85" value="50" oninput="document.getElementById('drumSensDisplay').innerText = this.value + '%'">
+                        <input type="range" id="drumSensitivity" min="15" max="90" value="60" oninput="document.getElementById('drumSensDisplay').innerText = this.value + '%'">
                     </div>
 
                     <div>
                         <div class="flex justify-between text-[11px] text-zinc-300 mb-1">
                             <span>ระยะห่างขั้นต่ำระหว่างหมุด (กันปักรัว)</span>
-                            <span id="minGapDisplay" class="text-pink-400 font-bold">0.45 วิ</span>
+                            <span id="minGapDisplay" class="text-pink-400 font-bold">0.40 วิ</span>
                         </div>
-                        <input type="range" id="drumMinGap" min="0.25" max="1.20" step="0.05" value="0.45" oninput="document.getElementById('minGapDisplay').innerText = parseFloat(this.value).toFixed(2) + ' วิ'">
+                        <input type="range" id="drumMinGap" min="0.22" max="1.20" step="0.02" value="0.40" oninput="document.getElementById('minGapDisplay').innerText = parseFloat(this.value).toFixed(2) + ' วิ'">
                     </div>
 
                     <button onclick="runAutoBeatDrum()" class="w-full py-2.5 bg-gradient-to-r from-pink-600 to-violet-600 active:scale-95 rounded-xl text-xs font-bold text-white shadow-md shadow-pink-600/20 flex items-center justify-center gap-1.5">
@@ -889,7 +889,7 @@
             drawWaveform();
         }
 
-        // --- Drum-Only Auto Beat Engine (Filters out sustained Sub-bass & skips Rest sections) ---
+        // --- Drum-Only Auto Beat Engine (Adaptive Local Threshold + Anti-Sub-Bass + Rest Skip) ---
         function clearAllPins() {
             if (!state.audioLoaded) return;
             state.pins = [0, state.duration];
@@ -900,7 +900,7 @@
         }
 
         function computeDrumTransientCurve() {
-            const stepSec = 0.015; // 15ms precision for sharp drum attack
+            const stepSec = 0.01; // 10ms high-resolution frame step so no drum transient is missed
             const totalSteps = Math.max(1, Math.floor(state.duration / stepSec));
             const punchEnergy = new Float32Array(totalSteps);
             const totalEnergy = new Float32Array(totalSteps);
@@ -910,10 +910,10 @@
                 const sr = state.audioBuffer.sampleRate;
                 const samplesPerStep = Math.max(1, Math.floor(sr * stepSec));
 
-                // Band-pass filter (65Hz - 220Hz):
-                // Cuts ultra-low sustained Sub-bass rumble (<65Hz) while keeping Kick Drum punch & Snare body
-                const hpRc = 1.0 / (2.0 * Math.PI * 65);
-                const lpRc = 1.0 / (2.0 * Math.PI * 220);
+                // Band-pass filter (60Hz - 320Hz):
+                // Rejects sustained sub-bass hum (<60Hz) while capturing Kick punch + Snare/Tom attack
+                const hpRc = 1.0 / (2.0 * Math.PI * 60);
+                const lpRc = 1.0 / (2.0 * Math.PI * 320);
                 const dt = 1.0 / sr;
                 const hpAlpha = hpRc / (hpRc + dt);
                 const lpAlpha = dt / (lpRc + dt);
@@ -966,63 +966,77 @@
                 return;
             }
 
-            const sensVal = parseInt(document.getElementById('drumSensitivity').value) || 50;
-            const sensitivity = sensVal / 100; // 0.15 .. 0.85
-            const minGap = parseFloat(document.getElementById('drumMinGap').value) || 0.45;
+            const sensVal = parseInt(document.getElementById('drumSensitivity').value) || 60;
+            const sensitivity = sensVal / 100; // 0.15 .. 0.90
+            const minGap = parseFloat(document.getElementById('drumMinGap').value) || 0.40;
 
             const { punchEnergy, totalEnergy, stepSec } = computeDrumTransientCurve();
             const totalSteps = punchEnergy.length;
 
-            // Compute global energy baseline to skip Rest / Quiet sections completely
-            let sumPunch = 0, sumTotal = 0;
-            for (let i = 0; i < totalSteps; i++) {
-                sumPunch += punchEnergy[i];
-                sumTotal += totalEnergy[i];
+            // 1) Compute Positive Spectral/Energy Flux (sharp upward attack on each 10ms step)
+            const flux = new Float32Array(totalSteps);
+            let maxFlux = 0.0001;
+            for (let i = 2; i < totalSteps; i++) {
+                const preMin = Math.min(punchEnergy[i - 1], punchEnergy[i - 2]);
+                const diff = Math.max(0, punchEnergy[i] - preMin);
+                flux[i] = diff;
+                if (diff > maxFlux) maxFlux = diff;
             }
-            const avgPunch = Math.max(0.04, sumPunch / totalSteps);
-            const avgTotal = Math.max(0.04, sumTotal / totalSteps);
+            for (let i = 0; i < totalSteps; i++) flux[i] /= maxFlux;
 
-            // Thresholds: higher sensitivity lowers threshold, lower sensitivity keeps only heavy kicks
-            const minActiveEnergy = avgTotal * (1.05 - sensitivity * 0.45);
-            const minDrumLevel = avgPunch * (1.35 - sensitivity * 0.65);
-            const minSharpJump = (0.16 - sensitivity * 0.11); // Rejects slow/sustained sub-bass swells
+            // 2) Global quiet/rest floor to skip silent breakdowns & intros
+            const sortedEnergy = Array.from(totalEnergy).sort((a, b) => a - b);
+            const medianEnergy = Math.max(0.03, sortedEnergy[Math.floor(sortedEnergy.length * 0.45)] || 0.05);
+            const restFloor = medianEnergy * (1.15 - sensitivity * 0.55);
 
             const generatedPins = [0, state.duration];
             let lastPinTime = -minGap;
 
-            // Lookback window (~90ms = 6 steps) to measure sharp drum attack vs sustained sub-bass hum
-            const lookbackSteps = 6;
-            const localWinSteps = Math.max(10, Math.round(0.35 / stepSec));
+            // Adaptive local context window (~1.2s around each frame) so medium-loud drum sections aren't missed
+            const contextHalfSteps = Math.round(0.60 / stepSec);
+            const restHalfSteps = Math.round(0.30 / stepSec);
+            const fluxMultiplier = 1.65 - sensitivity * 0.85; // Lower multiplier = catches softer hits too
 
-            for (let i = lookbackSteps; i < totalSteps - 2; i++) {
+            for (let i = 3; i < totalSteps - 2; i++) {
                 const t = i * stepSec;
-                if (t <= 0.12 || t >= state.duration - 0.12) continue;
+                if (t <= 0.10 || t >= state.duration - 0.10) continue;
                 if (t - lastPinTime < minGap) continue;
 
-                const curr = punchEnergy[i];
+                const currFlux = flux[i];
+                const currPunch = punchEnergy[i];
 
-                // Must be a local peak frame
-                if (curr < punchEnergy[i - 1] || curr <= punchEnergy[i + 1]) continue;
+                // Must be a local peak in attack flux or drum punch energy
+                const isFluxPeak = currFlux >= flux[i - 1] && currFlux >= flux[i + 1];
+                const isEnergyPeak = currPunch >= punchEnergy[i - 1] && currPunch >= punchEnergy[i + 1];
+                if (!isFluxPeak && !isEnergyPeak) continue;
 
-                // 1) Skip Rest / Breakdown sections where overall section energy is quiet
-                let secSum = 0, secCount = 0;
-                for (let w = Math.max(0, i - localWinSteps); w <= Math.min(totalSteps - 1, i + localWinSteps); w++) {
-                    secSum += totalEnergy[w];
-                    secCount++;
+                // Skip Rest / Quiet sections
+                let restSum = 0, restCnt = 0;
+                for (let w = Math.max(0, i - restHalfSteps); w <= Math.min(totalSteps - 1, i + restHalfSteps); w++) {
+                    restSum += totalEnergy[w];
+                    restCnt++;
                 }
-                const localSectionEnergy = secSum / Math.max(1, secCount);
-                if (localSectionEnergy < minActiveEnergy) continue;
+                if ((restSum / Math.max(1, restCnt)) < restFloor) continue;
 
-                // 2) Anti-Sub-Bass Check: Compare current peak against pre-hit floor (60-90ms earlier).
-                // Sustained sub-bass has high pre-hit floor (small jump); real drum kick has a sharp jump!
-                let preFloor = curr;
-                for (let b = 2; b <= lookbackSteps; b++) {
-                    if (punchEnergy[i - b] < preFloor) preFloor = punchEnergy[i - b];
+                // Local adaptive threshold: catches drums even when a verse/bridge is softer than the chorus drop
+                let localFluxSum = 0, localPunchSum = 0, ctxCnt = 0;
+                for (let c = Math.max(0, i - contextHalfSteps); c <= Math.min(totalSteps - 1, i + contextHalfSteps); c++) {
+                    localFluxSum += flux[c];
+                    localPunchSum += punchEnergy[c];
+                    ctxCnt++;
                 }
-                const transientJump = curr - preFloor;
+                const localAvgFlux = localFluxSum / Math.max(1, ctxCnt);
+                const localAvgPunch = localPunchSum / Math.max(1, ctxCnt);
 
-                // Must exceed both absolute drum punch level and sharp transient attack jump
-                if (curr >= minDrumLevel && transientJump >= minSharpJump) {
+                // Anti-Sub-Bass ratio: real drum hit has sharp flux relative to sustained punch level
+                const sharpnessRatio = currPunch > 0.01 ? (currFlux / currPunch) : 0;
+                const minSharpness = 0.28 - sensitivity * 0.14;
+
+                if (
+                    currFlux > Math.max(0.06, localAvgFlux * fluxMultiplier) &&
+                    currPunch >= localAvgPunch * 1.05 &&
+                    sharpnessRatio >= minSharpness
+                ) {
                     generatedPins.push(Number(t.toFixed(3)));
                     lastPinTime = t;
                 }
@@ -1071,7 +1085,6 @@
                         chosenVidId = pick.id;
                     }
                 } else {
-                    // round_robin: cycle through all scenes cleanly (1 -> 2 -> 3...)
                     chosenVidId = state.videos[seqCursor % state.videos.length].id;
                     seqCursor++;
                 }
