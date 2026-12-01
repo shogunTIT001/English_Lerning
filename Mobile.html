@@ -1,0 +1,1416 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Rhythm Video & Audio Sync Studio v7 (Mobile)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Kanit', sans-serif;
+            background-color: #09090b;
+            color: #f4f4f5;
+            overscroll-behavior: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Custom Scrollbar for horizontal scrolling */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Range Slider Customization */
+        input[type="range"] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #ec4899;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 0 10px rgba(236, 72, 153, 0.6);
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: #27272a;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="flex flex-col h-[100dvh] overflow-hidden select-none">
+
+    <!-- Top Header Bar -->
+    <header class="flex items-center justify-between px-3 py-2 bg-zinc-900/95 border-b border-zinc-800 shrink-0 z-20">
+        <div class="flex items-center gap-2">
+            <span class="text-xl">🎵</span>
+            <div>
+                <h1 class="text-sm font-bold bg-gradient-to-r from-pink-500 to-violet-500 bg-clip-text text-transparent leading-tight">
+                    Rhythm Sync v7
+                </h1>
+                <span class="text-[10px] text-zinc-400 block" id="statusBadge">พร้อมใช้งาน (Mobile)</span>
+            </div>
+        </div>
+        <div class="flex items-center gap-1.5">
+            <!-- Direct overlay file input without restrictive accept attribute for Android/iOS compatibility -->
+            <div class="relative overflow-hidden px-2.5 py-1.5 bg-zinc-800 hover:bg-zinc-700 active:scale-95 transition rounded-lg text-xs font-medium flex items-center gap-1 border border-zinc-700">
+                <span>📂</span> เพลง
+                <input type="file" id="audioUploadHeader" onchange="handleAudioFileSelect(this)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
+            </div>
+
+            <button onclick="openProjectModal()" class="p-1.5 bg-zinc-800 hover:bg-zinc-700 active:scale-95 transition rounded-lg text-xs border border-zinc-700" title="โปรเจกต์ & ส่งออก">
+                💾
+            </button>
+        </div>
+    </header>
+
+    <!-- Video Preview Stage -->
+    <section class="relative w-full bg-black flex items-center justify-center shrink-0 border-b border-zinc-800 overflow-hidden" style="height: 32dvh;">
+        <!-- Dedicated Video Pool Container: Each uploaded video keeps its own native <video> element -->
+        <div id="videoStageContainer" class="relative w-full h-full flex items-center justify-center overflow-hidden pointer-events-none"></div>
+
+        <!-- Offscreen-positioned (visible to compositor) Canvas used for Recording Export -->
+        <canvas id="previewCanvas" style="position:fixed; top:0; left:0; width:16px; height:9px; opacity:0.01; pointer-events:none; z-index:-1;"></canvas>
+
+        <!-- Empty Slot Prompt -->
+        <div id="noClipMessage" class="absolute inset-0 flex items-center justify-center pointer-events-none hidden px-4 text-center">
+            <span class="text-xs text-zinc-400">ช่องที่ 1 (ยังไม่ได้ใส่คลิปวิดีโอ)</span>
+        </div>
+        
+        <!-- Flash Effect Overlay -->
+        <div id="flashOverlay" class="absolute inset-0 bg-white opacity-0 pointer-events-none transition-opacity duration-75 z-10"></div>
+
+        <!-- Recording Status Banner -->
+        <div id="recordingBanner" class="hidden absolute top-2 left-1/2 -translate-x-1/2 px-3 py-1 bg-red-600/90 backdrop-blur-md rounded-full text-[11px] font-bold text-white flex items-center gap-2 z-30 shadow-lg">
+            <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
+            <span id="recordingText">กำลัง Render วิดีโอ... 0%</span>
+            <button onclick="stopExportEarly()" class="ml-1 px-2 py-0.5 bg-black/40 rounded text-[10px]">หยุด</button>
+        </div>
+
+        <!-- Empty State Overlay -->
+        <div id="emptyStage" class="absolute inset-0 flex flex-col items-center justify-center p-4 text-center bg-zinc-950/85 backdrop-blur-sm z-20 gap-2.5">
+            <p class="text-xs text-zinc-300">เลือกไฟล์เพลง (MP3, M4A, WAV) หรือเลือกคลิปวิดีโอเพื่อดึงเสียง</p>
+            <div class="flex flex-wrap items-center justify-center gap-2">
+                <!-- Primary File Picker -->
+                <div class="relative overflow-hidden px-4 py-2.5 bg-gradient-to-r from-pink-600 to-purple-600 rounded-full text-xs font-semibold shadow-lg shadow-pink-600/30 active:scale-95 transition">
+                    📂 เลือกไฟล์เสียง / เพลง
+                    <input type="file" id="audioUploadMain" onchange="handleAudioFileSelect(this)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
+                </div>
+                <!-- Fallback Video-as-Audio Picker -->
+                <div class="relative overflow-hidden px-3.5 py-2.5 bg-zinc-800 border border-zinc-700 rounded-full text-xs font-medium text-zinc-200 active:scale-95 transition">
+                    🎬 ใช้เสียงจากวิดีโอ
+                    <input type="file" id="audioFromVideoInput" accept="video/*" onchange="handleAudioFileSelect(this)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
+                </div>
+            </div>
+        </div>
+
+        <!-- Time & Beat Info Pill -->
+        <div class="absolute top-2 left-2 px-2 py-0.5 bg-black/60 backdrop-blur-md rounded-md text-[11px] font-mono text-zinc-300 border border-white/10 z-10">
+            <span id="currentTimeDisplay">00:00.0</span> / <span id="durationDisplay">00:00.0</span>
+        </div>
+        <div class="absolute top-2 right-2 px-2 py-0.5 bg-pink-500/20 backdrop-blur-md rounded-md text-[11px] font-semibold text-pink-400 border border-pink-500/30 z-10">
+            ช่องที่: <span id="currentSlotDisplay">-</span>
+        </div>
+    </section>
+
+    <!-- Waveform & Interactive Timeline -->
+    <section class="relative w-full bg-zinc-900 border-b border-zinc-800 shrink-0" style="height: 15dvh;">
+        <canvas id="waveformCanvas" class="w-full h-full block touch-pan-x"></canvas>
+        <!-- Center Playhead Indicator -->
+        <div class="absolute top-0 bottom-0 left-1/2 w-0.5 bg-pink-500 shadow-[0_0_8px_#ec4899] pointer-events-none z-10"></div>
+        <div class="absolute bottom-1 right-2 text-[10px] text-zinc-500 pointer-events-none">
+            ปัดซ้าย/ขวาเพื่อเลื่อน • กดลบหมุดได้
+        </div>
+    </section>
+
+    <!-- Primary Thumb Action Bar (Play, Add Pin, Del Pin, Assign Video, Delete Video) -->
+    <section class="grid grid-cols-6 gap-1.5 p-2 bg-zinc-900/90 border-b border-zinc-800 shrink-0">
+        <button id="playPauseBtn" onclick="togglePlay()" class="col-span-1 flex flex-col items-center justify-center py-2 bg-emerald-600 active:bg-emerald-700 active:scale-95 rounded-xl text-white shadow-md transition">
+            <span id="playIcon" class="text-base leading-none">▶</span>
+            <span class="text-[10px] mt-0.5 font-medium">เล่น</span>
+        </button>
+
+        <button onclick="addPinAtCurrentTime()" class="col-span-2 flex flex-col items-center justify-center py-2 bg-gradient-to-r from-pink-600 to-rose-600 active:scale-95 rounded-xl text-white shadow-md shadow-pink-600/20 transition">
+            <span class="text-sm leading-none font-bold">+ 📍 ปักหมุด</span>
+            <span class="text-[9px] mt-0.5 opacity-90">บันทึกจังหวะ</span>
+        </button>
+
+        <button onclick="deleteNearestPin()" class="col-span-1 flex flex-col items-center justify-center py-2 bg-zinc-800 active:bg-rose-950 active:scale-95 rounded-xl text-rose-400 border border-zinc-700 transition">
+            <span class="text-sm leading-none font-bold">- 📍</span>
+            <span class="text-[9px] mt-0.5 font-medium">ลบหมุด</span>
+        </button>
+
+        <button onclick="assignSelectedVideoToSlot()" class="col-span-1 flex flex-col items-center justify-center py-2 bg-violet-600 active:bg-violet-700 active:scale-95 rounded-xl text-white shadow-md transition">
+            <span class="text-base leading-none">🎬</span>
+            <span class="text-[9px] mt-0.5 font-medium">ใส่คลิป</span>
+        </button>
+
+        <button onclick="removeVideoFromSlot()" class="col-span-1 flex flex-col items-center justify-center py-2 bg-zinc-800 active:bg-red-900/60 active:scale-95 rounded-xl text-zinc-400 border border-zinc-700 transition">
+            <span class="text-base leading-none">✕</span>
+            <span class="text-[9px] mt-0.5 font-medium">ลบคลิป</span>
+        </button>
+    </section>
+
+    <!-- Tab Navigation for Controls -->
+    <nav class="flex bg-zinc-950 border-b border-zinc-800 shrink-0">
+        <button onclick="switchTab('gallery')" id="tab-gallery" class="flex-1 py-2 text-xs font-semibold text-pink-500 border-b-2 border-pink-500 transition">
+            🎞 คลังวิดีโอ (<span id="clipCount">0</span>)
+        </button>
+        <button onclick="switchTab('beat')" id="tab-beat" class="flex-1 py-2 text-xs font-medium text-zinc-400 border-b-2 border-transparent transition">
+            🥁 จังหวะ & สปีด
+        </button>
+        <button onclick="switchTab('fx')" id="tab-fx" class="flex-1 py-2 text-xs font-medium text-zinc-400 border-b-2 border-transparent transition">
+            ✨ เอฟเฟกต์รอยต่อ
+        </button>
+    </nav>
+
+    <!-- Tab Content Area (Scrollable) -->
+    <main class="flex-1 overflow-y-auto p-3 bg-zinc-950">
+        
+        <!-- TAB 1: Video Gallery -->
+        <div id="panel-gallery" class="space-y-3">
+            <div class="flex items-center justify-between">
+                <p class="text-[11px] text-zinc-400">แตะคลิปให้ขึ้นกรอบสีชมพู แล้วกดปุ่ม <strong class="text-violet-400">ใส่คลิป</strong></p>
+                <div class="relative overflow-hidden px-3 py-1.5 bg-pink-600/20 text-pink-400 border border-pink-500/40 rounded-lg text-xs font-medium active:scale-95 transition">
+                    + เพิ่มคลิป
+                    <input type="file" id="videoUpload" accept="video/*" multiple class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
+                </div>
+            </div>
+
+            <div id="galleryGrid" class="grid grid-cols-3 gap-2">
+                <!-- Video Thumbnails injected here -->
+            </div>
+        </div>
+
+        <!-- TAB 2: Beat & Speed Settings -->
+        <div id="panel-beat" class="hidden space-y-4">
+            <!-- Playback Speed -->
+            <div class="bg-zinc-900 p-3 rounded-xl border border-zinc-800">
+                <label class="text-xs font-semibold text-zinc-300 block mb-2">ความเร็วเพลง (ช่วยปักหมุดง่ายขึ้น)</label>
+                <div class="grid grid-cols-4 gap-1.5">
+                    <button onclick="setSpeed(1.0)" class="speed-btn py-2 rounded-lg text-xs font-semibold bg-pink-600 text-white" data-speed="1">1.0x<span class="block text-[9px] font-normal">ปกติ</span></button>
+                    <button onclick="setSpeed(0.75)" class="speed-btn py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300" data-speed="0.75">0.75x<span class="block text-[9px] font-normal">ช้านิดหน่อย</span></button>
+                    <button onclick="setSpeed(0.5)" class="speed-btn py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300" data-speed="0.5">0.5x<span class="block text-[9px] font-normal">สโลว์ครึ่ง</span></button>
+                    <button onclick="setSpeed(0.25)" class="speed-btn py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300" data-speed="0.25">0.25x<span class="block text-[9px] font-normal">รัวจัด</span></button>
+                </div>
+            </div>
+
+            <!-- BPM & Grid -->
+            <div class="bg-zinc-900 p-3 rounded-xl border border-zinc-800 space-y-3">
+                <div class="flex items-center justify-between">
+                    <label class="text-xs font-semibold text-zinc-300">BPM (จังหวะต่อนาที)</label>
+                    <div class="flex items-center gap-2">
+                        <button onclick="adjustBPM(-1)" class="w-8 h-8 rounded-lg bg-zinc-800 font-bold active:bg-zinc-700">-</button>
+                        <input type="number" id="bpmInput" value="120" min="40" max="260" class="w-16 text-center bg-zinc-950 border border-zinc-700 rounded-lg py-1 text-sm font-bold text-pink-400">
+                        <button onclick="adjustBPM(1)" class="w-8 h-8 rounded-lg bg-zinc-800 font-bold active:bg-zinc-700">+</button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="text-xs font-semibold text-zinc-300 block mb-2">เส้นแบ่งจังหวะ (Beat Grid)</label>
+                    <div class="grid grid-cols-4 gap-1.5">
+                        <button onclick="setGrid(1)" class="grid-btn py-1.5 rounded-lg text-xs font-semibold bg-pink-600 text-white" data-grid="1">1:1</button>
+                        <button onclick="setGrid(2)" class="grid-btn py-1.5 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300" data-grid="2">1:2</button>
+                        <button onclick="setGrid(3)" class="grid-btn py-1.5 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300" data-grid="3">1:3</button>
+                        <button onclick="setGrid(4)" class="grid-btn py-1.5 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300" data-grid="4">1:4</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Slot Navigation Helper -->
+            <div class="bg-zinc-900 p-3 rounded-xl border border-zinc-800 flex items-center justify-between">
+                <span class="text-xs text-zinc-400">เลื่อนดูทีละช่องหมุด:</span>
+                <div class="flex gap-2">
+                    <button onclick="jumpSlot(-1)" class="px-4 py-2 bg-zinc-800 rounded-lg text-xs font-semibold active:scale-95">◀ ช่องก่อนหน้า</button>
+                    <button onclick="jumpSlot(1)" class="px-4 py-2 bg-zinc-800 rounded-lg text-xs font-semibold active:scale-95">ช่องถัดไป ▶</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 3: Transition & Effects -->
+        <div id="panel-fx" class="hidden space-y-3">
+            <div class="bg-zinc-900 p-3 rounded-xl border border-zinc-800 space-y-3">
+                <div>
+                    <label class="text-xs font-semibold text-zinc-300 block mb-1.5">สไตล์รอยต่อ (Transition Style)</label>
+                    <select id="transitionStyle" class="w-full bg-zinc-950 border border-zinc-700 rounded-lg p-2.5 text-xs text-white focus:border-pink-500 outline-none">
+                        <option value="zoomOut">Zoom Out (พุ่งเข้าแล้วถอยรับจังหวะ)</option>
+                        <option value="zoomIn">Zoom In (ซูมเจาะเข้าตามเวลา)</option>
+                        <option value="beatBounce">Beat Bounce (เด้งกระแทก 1 ที)</option>
+                        <option value="bassShake">Bass Shake (สั่นกระแทกตามเบส)</option>
+                        <option value="whiteFlash">White Flash (แฟลชขาววาบ + ซูม)</option>
+                        <option value="tiltZoom">Tilt & Zoom (เอียงหมุนรับจังหวะ)</option>
+                        <option value="whipZoom">Whip Zoom (ซูมทะลุเข้าอย่างไว)</option>
+                        <option value="slowCreep">Slow Creep (ซูมเข้าช้าๆ ตลอดช่อง)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-xs mb-1">
+                        <span class="text-zinc-400">Zoom (%)</span>
+                        <span id="zoomValDisplay" class="font-bold text-pink-400">120%</span>
+                    </div>
+                    <input type="range" id="zoomPercent" min="100" max="200" value="120" oninput="document.getElementById('zoomValDisplay').innerText = this.value + '%'">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 pt-1">
+                    <div>
+                        <label class="text-[11px] text-zinc-400 block mb-1">เวลา Zoom (วิ)</label>
+                        <input type="number" id="zoomDuration" value="0.4" step="0.05" min="0.1" max="2.0" class="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-white">
+                    </div>
+                    <div>
+                        <label class="text-[11px] text-zinc-400 block mb-1">Fade รอยต่อ (วิ)</label>
+                        <input type="number" id="fadeDuration" value="0.25" step="0.05" min="0" max="1.5" class="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-white">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Project & Export Modal -->
+    <div id="projectModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center">
+        <div class="bg-zinc-900 w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-zinc-800 p-4 space-y-3 max-h-[85dvh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-zinc-800 pb-2">
+                <h3 class="text-sm font-bold text-white">จัดการโปรเจกต์ & ส่งออกวิดีโอ</h3>
+                <button onclick="closeProjectModal()" class="text-zinc-400 hover:text-white p-1">✕</button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="saveProjectJSON()" class="p-3 bg-zinc-800 hover:bg-zinc-700 rounded-xl text-xs font-medium flex flex-col items-center gap-1 border border-zinc-700">
+                    <span class="text-lg">💾</span>
+                    เซฟโปรเจกต์ (.json)
+                </button>
+                <div class="relative overflow-hidden p-3 bg-zinc-800 hover:bg-zinc-700 rounded-xl text-xs font-medium flex flex-col items-center gap-1 border border-zinc-700">
+                    <span class="text-lg">📂</span>
+                    โหลดโปรเจกต์ (.json)
+                    <input type="file" id="loadJsonInput" accept=".json" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
+                </div>
+            </div>
+
+            <div class="space-y-2 pt-2 border-t border-zinc-800">
+                <button onclick="exportVideoWebM()" class="w-full py-3 bg-gradient-to-r from-pink-600 to-purple-600 rounded-xl text-xs font-bold text-white shadow-lg flex items-center justify-center gap-2 active:scale-95 transition">
+                    <span>⏺</span> Render วิดีโอพร้อมเสียงเพลง
+                </button>
+                <button onclick="exportStandaloneHTML()" class="w-full py-2.5 bg-zinc-800 rounded-xl text-xs font-medium text-zinc-300 border border-zinc-700 flex items-center justify-center gap-2 active:scale-95 transition">
+                    <span>⬇</span> ส่งออกไฟล์ HTML
+                </button>
+            </div>
+
+            <!-- Rendered Result Box (Allows direct playback & reliable saving on mobile) -->
+            <div id="renderedResultBox" class="hidden pt-3 border-t border-zinc-800 space-y-2">
+                <p class="text-xs font-semibold text-emerald-400">✅ Render วิดีโอเสร็จสมบูรณ์!</p>
+                <video id="renderedPreviewPlayer" controls playsinline class="w-full max-h-44 bg-black rounded-lg border border-zinc-700"></video>
+                <a id="renderedDownloadLink" href="#" download="rhythm-sync.webm" class="block w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-center rounded-xl text-xs font-bold text-white shadow-md">
+                    ⬇️ กดเพื่อบันทึกไฟล์วิดีโอลงเครื่อง
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-14 left-1/2 -translate-x-1/2 bg-zinc-800 text-white px-4 py-2 rounded-full text-xs font-medium shadow-xl border border-zinc-700 opacity-0 pointer-events-none transition-opacity duration-200 z-50 whitespace-nowrap">
+        แจ้งเตือน
+    </div>
+
+    <!-- Audio-only Fallback Player -->
+    <audio id="audioPlayer" preload="auto"></audio>
+
+    <script>
+        // --- State Management ---
+        const state = {
+            audioLoaded: false,
+            useWebAudioPlayback: false,
+            audioBuffer: null,
+            audioCtx: null,
+            audioStreamDest: null,
+            webAudioSource: null,
+            webAudioStartTime: 0,
+            webAudioOffset: 0,
+            peaks: [],
+            duration: 0,
+            isPlaying: false,
+            bpm: 120,
+            gridRatio: 1,
+            speed: 1.0,
+            pins: [0], // Time in seconds
+            videos: [], // { id, name, url, thumbUrl, file, videoEl }
+            selectedVideoId: null,
+            slotAssignments: {}, // slotIndex -> videoId
+            activeSlotIdx: -1,
+            activeVideoId: null,
+            pendingSeekTime: null,
+            lastSeekAt: 0,
+            isDraggingWaveform: false,
+            dragStartX: 0,
+            dragStartTime: 0,
+            longPressTimer: null,
+            isRecordingExport: false,
+            activeRecorder: null
+        };
+
+        const audioPlayer = document.getElementById('audioPlayer');
+        const videoStageContainer = document.getElementById('videoStageContainer');
+        const noClipMessage = document.getElementById('noClipMessage');
+        const waveformCanvas = document.getElementById('waveformCanvas');
+        const waveCtx = waveformCanvas.getContext('2d');
+        const previewCanvas = document.getElementById('previewCanvas');
+        const prevCtx = previewCanvas.getContext('2d');
+
+        // Helper to get currently active native <video> element from our dedicated video pool
+        function getActiveVideoEl() {
+            if (!state.activeVideoId) return null;
+            const vObj = state.videos.find(v => v.id === state.activeVideoId);
+            return vObj ? vObj.videoEl : null;
+        }
+
+        // Safe Throttled Video Seek Helper (Prevents mobile Android/iOS decoder queue lockup during rapid scrubbing)
+        function safeSeekVideo(vidEl, targetT) {
+            if (!vidEl || !vidEl.src || vidEl.readyState < 1) return;
+            const dur = vidEl.duration;
+            const clampedT = (dur && isFinite(dur) && dur > 0) ? (targetT % dur) : 0;
+
+            if (vidEl.seeking) {
+                state.pendingSeekTime = clampedT;
+                return;
+            }
+            const now = performance.now();
+            if (now - state.lastSeekAt < 65) {
+                state.pendingSeekTime = clampedT;
+                return;
+            }
+            state.lastSeekAt = now;
+            state.pendingSeekTime = null;
+            try {
+                vidEl.currentTime = clampedT;
+            } catch (e) {}
+        }
+
+        // Unified Current Time & Seek Helpers
+        function getCurrentAudioTime() {
+            if (!state.audioLoaded) return 0;
+            if (state.useWebAudioPlayback) {
+                if (!state.isPlaying) return state.webAudioOffset;
+                const elapsed = (state.audioCtx.currentTime - state.webAudioStartTime) * state.speed;
+                const t = state.webAudioOffset + elapsed;
+                if (t >= state.duration) {
+                    stopWebAudio();
+                    pauseAllPoolVideos();
+                    state.webAudioOffset = 0;
+                    state.isPlaying = false;
+                    document.getElementById('playIcon').innerText = '▶';
+                    return state.duration;
+                }
+                return t;
+            }
+            return audioPlayer.currentTime || 0;
+        }
+
+        function setCurrentAudioTime(newTime) {
+            const clamped = Math.max(0, Math.min(state.duration || 0, newTime));
+            if (state.useWebAudioPlayback) {
+                const wasPlaying = state.isPlaying;
+                if (wasPlaying) stopWebAudio();
+                state.webAudioOffset = clamped;
+                if (wasPlaying) startWebAudio(clamped);
+            } else {
+                audioPlayer.currentTime = clamped;
+            }
+            state.activeSlotIdx = -1;
+        }
+
+        function startWebAudio(offset) {
+            if (!state.audioBuffer || !state.audioCtx) return;
+            stopWebAudio();
+            if (state.audioCtx.state === 'suspended') state.audioCtx.resume();
+            const source = state.audioCtx.createBufferSource();
+            source.buffer = state.audioBuffer;
+            source.playbackRate.value = state.speed;
+            source.connect(state.audioCtx.destination);
+            if (state.audioStreamDest) {
+                source.connect(state.audioStreamDest);
+            }
+            source.start(0, offset);
+            state.webAudioSource = source;
+            state.webAudioStartTime = state.audioCtx.currentTime;
+            state.webAudioOffset = offset;
+            state.isPlaying = true;
+            document.getElementById('playIcon').innerText = '⏸';
+        }
+
+        function stopWebAudio() {
+            if (state.webAudioSource) {
+                try { state.webAudioSource.stop(); } catch (e) {}
+                state.webAudioSource.disconnect();
+                state.webAudioSource = null;
+            }
+            state.isPlaying = false;
+            document.getElementById('playIcon').innerText = '▶';
+        }
+
+        function pauseAllPoolVideos() {
+            state.videos.forEach(v => {
+                if (v.videoEl && !v.videoEl.paused) v.videoEl.pause();
+            });
+        }
+
+        // --- Initialization & Resize ---
+        function resizeCanvases() {
+            const waveRect = waveformCanvas.parentElement.getBoundingClientRect();
+            waveformCanvas.width = waveRect.width * window.devicePixelRatio;
+            waveformCanvas.height = waveRect.height * window.devicePixelRatio;
+            waveCtx.setTransform(window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0);
+
+            previewCanvas.width = 720;
+            previewCanvas.height = 405;
+
+            drawWaveform();
+            renderPreviewFrame();
+        }
+        window.addEventListener('resize', resizeCanvases);
+        window.addEventListener('load', () => {
+            resizeCanvases();
+            requestAnimationFrame(mainLoop);
+        });
+
+        // --- Toast Helper ---
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.innerText = msg;
+            toast.classList.remove('opacity-0');
+            clearTimeout(toast.timer);
+            toast.timer = setTimeout(() => toast.classList.add('opacity-0'), 2800);
+        }
+
+        // --- Tab Navigation ---
+        function switchTab(tabName) {
+            ['gallery', 'beat', 'fx'].forEach(t => {
+                document.getElementById(`panel-${t}`).classList.add('hidden');
+                const btn = document.getElementById(`tab-${t}`);
+                btn.classList.remove('text-pink-500', 'border-pink-500', 'font-semibold');
+                btn.classList.add('text-zinc-400', 'border-transparent', 'font-medium');
+            });
+            document.getElementById(`panel-${tabName}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`tab-${tabName}`);
+            activeBtn.classList.remove('text-zinc-400', 'border-transparent', 'font-medium');
+            activeBtn.classList.add('text-pink-500', 'border-pink-500', 'font-semibold');
+        }
+
+        // --- Web Audio First Loader ---
+        async function handleAudioFileSelect(inputEl) {
+            const file = inputEl.files && inputEl.files[0];
+            if (!file) return;
+
+            if (state.isPlaying) {
+                if (state.useWebAudioPlayback) stopWebAudio();
+                else audioPlayer.pause();
+                pauseAllPoolVideos();
+                state.isPlaying = false;
+                document.getElementById('playIcon').innerText = '▶';
+            }
+
+            showToast(`กำลังถอดรหัสเสียง: ${file.name.slice(0, 16)}...`);
+
+            if (!state.audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) {
+                    state.audioCtx = new AudioContextClass();
+                    if (state.audioCtx.createMediaStreamDestination) {
+                        state.audioStreamDest = state.audioCtx.createMediaStreamDestination();
+                    }
+                }
+            }
+            if (state.audioCtx && state.audioCtx.state === 'suspended') {
+                state.audioCtx.resume().catch(() => {});
+            }
+
+            let decodedBuffer = null;
+            try {
+                const arrayBuffer = await file.arrayBuffer();
+                if (state.audioCtx) {
+                    decodedBuffer = await new Promise((resolve, reject) => {
+                        const res = state.audioCtx.decodeAudioData(arrayBuffer.slice(0), resolve, reject);
+                        if (res && typeof res.then === 'function') {
+                            res.then(resolve).catch(reject);
+                        }
+                    });
+                }
+            } catch (err) {
+                console.warn('Web Audio decode error:', err);
+            }
+
+            inputEl.value = '';
+
+            let finalDuration = 0;
+            if (decodedBuffer && decodedBuffer.duration > 0) {
+                finalDuration = decodedBuffer.duration;
+                state.useWebAudioPlayback = true;
+                audioPlayer.removeAttribute('src');
+                audioPlayer.load();
+            } else {
+                const mediaUrl = URL.createObjectURL(file);
+                audioPlayer.src = mediaUrl;
+                audioPlayer.load();
+                const htmlMediaReady = await new Promise((resolve) => {
+                    if (audioPlayer.duration > 0 && !isNaN(audioPlayer.duration)) return resolve(true);
+                    const onReady = () => { cleanup(); resolve(true); };
+                    const onErr = () => { cleanup(); resolve(false); };
+                    const cleanup = () => {
+                        audioPlayer.removeEventListener('loadedmetadata', onReady);
+                        audioPlayer.removeEventListener('canplay', onReady);
+                        audioPlayer.removeEventListener('error', onErr);
+                    };
+                    audioPlayer.addEventListener('loadedmetadata', onReady);
+                    audioPlayer.addEventListener('canplay', onReady);
+                    audioPlayer.addEventListener('error', onErr);
+                    setTimeout(() => {
+                        cleanup();
+                        resolve(audioPlayer.duration > 0 && !isNaN(audioPlayer.duration));
+                    }, 2500);
+                });
+                if (htmlMediaReady && audioPlayer.duration > 0 && isFinite(audioPlayer.duration)) {
+                    finalDuration = audioPlayer.duration;
+                    state.useWebAudioPlayback = false;
+                }
+            }
+
+            if (!finalDuration || isNaN(finalDuration)) {
+                showToast('❌ ไม่สามารถอ่านเสียงจากไฟล์นี้ได้');
+                return;
+            }
+
+            state.audioLoaded = true;
+            state.audioBuffer = decodedBuffer;
+            state.duration = finalDuration;
+            state.webAudioOffset = 0;
+            state.pins = [0, finalDuration];
+            state.slotAssignments = {};
+            state.activeSlotIdx = -1;
+
+            if (decodedBuffer) {
+                extractPeaks();
+            } else {
+                generateFallbackPeaks();
+            }
+
+            document.getElementById('emptyStage').classList.add('hidden');
+            document.getElementById('durationDisplay').innerText = formatTime(state.duration);
+            document.getElementById('statusBadge').innerText = file.name.slice(0, 18);
+
+            showToast('✅ โหลดเสียงสำเร็จ! กด ▶ เพื่อเริ่มเล่น');
+            drawWaveform();
+            renderPreviewFrame();
+        }
+
+        function extractPeaks() {
+            if (!state.audioBuffer) return generateFallbackPeaks();
+            const channelData = state.audioBuffer.getChannelData(0);
+            const samplesPerSec = 50;
+            const totalSamples = Math.max(1, Math.floor(state.duration * samplesPerSec));
+            const blockSize = Math.max(1, Math.floor(channelData.length / totalSamples));
+            state.peaks = [];
+
+            for (let i = 0; i < totalSamples; i++) {
+                let sum = 0;
+                for (let j = 0; j < blockSize; j++) {
+                    sum += Math.abs(channelData[i * blockSize + j] || 0);
+                }
+                state.peaks.push(sum / blockSize);
+            }
+            const max = Math.max(...state.peaks, 0.01);
+            state.peaks = state.peaks.map(p => p / max);
+        }
+
+        function generateFallbackPeaks() {
+            const samplesPerSec = 50;
+            const totalSamples = Math.max(1, Math.floor(state.duration * samplesPerSec));
+            state.peaks = [];
+            for (let i = 0; i < totalSamples; i++) {
+                const wave = 0.25 + 0.35 * Math.abs(Math.sin(i * 0.18)) * Math.abs(Math.cos(i * 0.07));
+                state.peaks.push(wave);
+            }
+        }
+
+        // --- Playback Controls ---
+        function togglePlay() {
+            if (!state.audioLoaded) {
+                showToast('กรุณาเลือกไฟล์เพลงก่อน');
+                return;
+            }
+            if (state.audioCtx && state.audioCtx.state === 'suspended') {
+                state.audioCtx.resume().catch(() => {});
+            }
+
+            state.activeSlotIdx = -1;
+
+            if (state.useWebAudioPlayback) {
+                if (!state.isPlaying) {
+                    if (state.webAudioOffset >= state.duration) state.webAudioOffset = 0;
+                    startWebAudio(state.webAudioOffset);
+                    renderPreviewFrame();
+                } else {
+                    state.webAudioOffset = getCurrentAudioTime();
+                    stopWebAudio();
+                    pauseAllPoolVideos();
+                }
+                return;
+            }
+
+            if (audioPlayer.paused) {
+                audioPlayer.play().then(() => {
+                    state.isPlaying = true;
+                    document.getElementById('playIcon').innerText = '⏸';
+                    renderPreviewFrame();
+                }).catch(() => {
+                    showToast('แตะปุ่มเล่นอีกครั้งเพื่อเริ่มเสียง');
+                });
+            } else {
+                audioPlayer.pause();
+                pauseAllPoolVideos();
+                state.isPlaying = false;
+                document.getElementById('playIcon').innerText = '▶';
+            }
+        }
+
+        audioPlayer.addEventListener('ended', () => {
+            state.isPlaying = false;
+            pauseAllPoolVideos();
+            document.getElementById('playIcon').innerText = '▶';
+        });
+
+        function setSpeed(rate) {
+            const currentT = getCurrentAudioTime();
+            state.speed = rate;
+            audioPlayer.playbackRate = rate;
+            const activeVid = getActiveVideoEl();
+            if (activeVid) activeVid.playbackRate = rate;
+            if (state.useWebAudioPlayback && state.isPlaying) {
+                startWebAudio(currentT);
+            }
+            document.querySelectorAll('.speed-btn').forEach(btn => {
+                if (parseFloat(btn.dataset.speed) === rate) {
+                    btn.classList.replace('bg-zinc-800', 'bg-pink-600');
+                    btn.classList.replace('text-zinc-300', 'text-white');
+                } else {
+                    btn.classList.replace('bg-pink-600', 'bg-zinc-800');
+                    btn.classList.replace('text-white', 'text-zinc-300');
+                }
+            });
+            showToast(`ความเร็วเพลง: ${rate}x`);
+        }
+
+        // --- BPM & Grid ---
+        function adjustBPM(delta) {
+            const input = document.getElementById('bpmInput');
+            let val = parseInt(input.value || 120) + delta;
+            val = Math.max(40, Math.min(260, val));
+            input.value = val;
+            state.bpm = val;
+            drawWaveform();
+        }
+        document.getElementById('bpmInput').addEventListener('change', (e) => {
+            state.bpm = Math.max(40, Math.min(260, parseInt(e.target.value) || 120));
+            drawWaveform();
+        });
+
+        function setGrid(ratio) {
+            state.gridRatio = ratio;
+            document.querySelectorAll('.grid-btn').forEach(btn => {
+                if (parseInt(btn.dataset.grid) === ratio) {
+                    btn.classList.replace('bg-zinc-800', 'bg-pink-600');
+                    btn.classList.replace('text-zinc-300', 'text-white');
+                } else {
+                    btn.classList.replace('bg-pink-600', 'bg-zinc-800');
+                    btn.classList.replace('text-white', 'text-zinc-300');
+                }
+            });
+            drawWaveform();
+        }
+
+        // --- Pins & Slots Management ---
+        function addPinAtCurrentTime() {
+            if (!state.audioLoaded) return showToast('เลือกไฟล์เพลงก่อนปักหมุด');
+            const t = Number(getCurrentAudioTime().toFixed(3));
+            if (state.pins.some(p => Math.abs(p - t) < 0.08)) {
+                showToast('มีหมุดใกล้ตำแหน่งนี้อยู่แล้ว');
+                return;
+            }
+            state.pins.push(t);
+            state.pins.sort((a, b) => a - b);
+            state.activeSlotIdx = -1;
+            if (navigator.vibrate) navigator.vibrate(25);
+            showToast(`📍 ปักหมุดที่ ${formatTime(t)}`);
+            drawWaveform();
+        }
+
+        function deleteNearestPin() {
+            if (!state.audioLoaded || state.pins.length <= 2) {
+                showToast('ไม่มีหมุดให้ลบ (จุดเริ่มต้นและสิ้นสุดลบไม่ได้)');
+                return;
+            }
+            const t = getCurrentAudioTime();
+            let nearestIdx = -1;
+            let minDiff = Infinity;
+
+            for (let i = 1; i < state.pins.length - 1; i++) {
+                const diff = Math.abs(state.pins[i] - t);
+                if (diff < minDiff) {
+                    minDiff = diff;
+                    nearestIdx = i;
+                }
+            }
+
+            if (nearestIdx !== -1 && minDiff <= 1.5) {
+                const removedTime = state.pins[nearestIdx];
+                state.pins.splice(nearestIdx, 1);
+                state.activeSlotIdx = -1;
+                if (navigator.vibrate) navigator.vibrate([25, 40, 25]);
+                showToast(`🗑️ ลบหมุดที่ ${formatTime(removedTime)} แล้ว`);
+                drawWaveform();
+                renderPreviewFrame();
+            } else {
+                showToast('เลื่อนเส้นสีชมพูให้ใกล้หมุดสีฟ้าก่อนกดลบหมุด');
+            }
+        }
+
+        function getCurrentSlotIndex() {
+            const t = getCurrentAudioTime();
+            for (let i = 0; i < state.pins.length - 1; i++) {
+                if (t >= state.pins[i] && t < state.pins[i + 1]) return i;
+            }
+            return Math.max(0, state.pins.length - 2);
+        }
+
+        function jumpSlot(dir) {
+            if (state.pins.length < 2) return;
+            const currentSlot = getCurrentSlotIndex();
+            const targetSlot = Math.max(0, Math.min(state.pins.length - 2, currentSlot + dir));
+            setCurrentAudioTime(state.pins[targetSlot] + 0.001);
+            drawWaveform();
+            renderPreviewFrame();
+        }
+
+        // --- Persistent Native Video Element Creator (Keeps the decoded video element alive on the stage) ---
+        function createPersistentVideoItem(file) {
+            return new Promise((resolve) => {
+                const url = URL.createObjectURL(file);
+                const id = 'vid_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
+
+                const vidEl = document.createElement('video');
+                vidEl.src = url;
+                vidEl.muted = true;
+                vidEl.loop = true;
+                vidEl.playsInline = true;
+                vidEl.setAttribute('playsinline', '');
+                vidEl.setAttribute('webkit-playsinline', '');
+                vidEl.preload = 'auto';
+                // Keep mounted inside videoStageContainer with opacity-0 until active
+                vidEl.className = 'absolute inset-0 w-full h-full object-contain opacity-0 pointer-events-none';
+                videoStageContainer.appendChild(vidEl);
+
+                vidEl.addEventListener('seeked', () => {
+                    if (state.activeVideoId === id && state.pendingSeekTime !== null && !state.isPlaying) {
+                        const nextT = state.pendingSeekTime;
+                        state.pendingSeekTime = null;
+                        state.lastSeekAt = performance.now();
+                        try { vidEl.currentTime = nextT; } catch (e) {}
+                    }
+                });
+
+                let finished = false;
+                const finish = (thumbUrl, hasError) => {
+                    if (finished) return;
+                    finished = true;
+                    resolve({ id, name: file.name, url, thumbUrl, file, videoEl: vidEl, hasError });
+                };
+
+                const captureThumb = () => {
+                    try {
+                        if (vidEl.videoWidth > 0 && vidEl.videoHeight > 0) {
+                            const c = document.createElement('canvas');
+                            c.width = 240;
+                            c.height = 135;
+                            const ctx = c.getContext('2d');
+                            ctx.drawImage(vidEl, 0, 0, c.width, c.height);
+                            const dataUrl = c.toDataURL('image/jpeg', 0.7);
+                            if (state.activeVideoId !== id || !state.isPlaying) {
+                                vidEl.pause();
+                            }
+                            finish(dataUrl, false);
+                            return;
+                        }
+                    } catch (e) {}
+                    if (state.activeVideoId !== id || !state.isPlaying) vidEl.pause();
+                    finish(null, false);
+                };
+
+                vidEl.addEventListener('loadeddata', () => {
+                    vidEl.play().then(() => {
+                        setTimeout(captureThumb, 150);
+                    }).catch(() => {
+                        captureThumb();
+                    });
+                }, { once: true });
+
+                vidEl.addEventListener('error', () => {
+                    finish(null, true);
+                }, { once: true });
+
+                setTimeout(() => finish(null, false), 3500);
+            });
+        }
+
+        document.getElementById('videoUpload').addEventListener('change', async (e) => {
+            const files = Array.from(e.target.files);
+            if (!files.length) return;
+            showToast(`กำลังนำเข้าวิดีโอ ${files.length} คลิป...`);
+
+            for (const file of files) {
+                const videoItem = await createPersistentVideoItem(file);
+                state.videos.push(videoItem);
+                if (!state.selectedVideoId) state.selectedVideoId = videoItem.id;
+            }
+
+            e.target.value = '';
+            renderGallery();
+            renderPreviewFrame();
+            showToast(`✅ เพิ่มวิดีโอแล้ว ${files.length} คลิป`);
+        });
+
+        function renderGallery() {
+            const grid = document.getElementById('galleryGrid');
+            document.getElementById('clipCount').innerText = state.videos.length;
+            grid.innerHTML = '';
+
+            state.videos.forEach(vid => {
+                const isSelected = vid.id === state.selectedVideoId;
+                const card = document.createElement('div');
+                card.className = `relative aspect-video bg-zinc-900 rounded-lg overflow-hidden border-2 cursor-pointer transition ${
+                    isSelected ? 'border-pink-500 ring-2 ring-pink-500/40 scale-[0.98]' : 'border-zinc-800'
+                }`;
+                card.onclick = () => {
+                    state.selectedVideoId = vid.id;
+                    renderGallery();
+                };
+
+                if (vid.thumbUrl) {
+                    const img = document.createElement('img');
+                    img.src = vid.thumbUrl;
+                    img.className = 'w-full h-full object-cover pointer-events-none';
+                    card.appendChild(img);
+                } else {
+                    const placeholder = document.createElement('div');
+                    placeholder.className = 'w-full h-full flex items-center justify-center bg-zinc-800 text-lg';
+                    placeholder.innerText = '🎬';
+                    card.appendChild(placeholder);
+                }
+
+                const label = document.createElement('div');
+                label.className = 'absolute bottom-0 inset-x-0 bg-black/75 px-1.5 py-0.5 text-[9px] truncate text-zinc-200';
+                label.innerText = vid.name;
+
+                card.appendChild(label);
+                grid.appendChild(card);
+            });
+        }
+
+        function assignSelectedVideoToSlot() {
+            if (!state.selectedVideoId) return showToast('กรุณาเลือกคลิปในคลังวิดีโอก่อน');
+            const slot = getCurrentSlotIndex();
+            state.slotAssignments[slot] = state.selectedVideoId;
+            state.activeSlotIdx = -1;
+            if (navigator.vibrate) navigator.vibrate(20);
+            showToast(`🎬 ใส่คลิปลงช่องที่ ${slot + 1} แล้ว`);
+            drawWaveform();
+            renderPreviewFrame();
+        }
+
+        function removeVideoFromSlot() {
+            const slot = getCurrentSlotIndex();
+            if (state.slotAssignments[slot]) {
+                delete state.slotAssignments[slot];
+                state.activeSlotIdx = -1;
+                pauseAllPoolVideos();
+                showToast(`ลบคลิปออกจากช่องที่ ${slot + 1} แล้ว`);
+                drawWaveform();
+                renderPreviewFrame();
+            }
+        }
+
+        // --- Touch Scrubbing & Pin Deletion on Waveform ---
+        const pxPerSec = 90;
+
+        waveformCanvas.addEventListener('touchstart', (e) => {
+            if (!state.audioLoaded) return;
+            const touch = e.touches[0];
+            state.isDraggingWaveform = true;
+            state.dragStartX = touch.clientX;
+            state.dragStartTime = getCurrentAudioTime();
+
+            const rect = waveformCanvas.getBoundingClientRect();
+            const touchOffsetFromCenter = touch.clientX - (rect.width / 2);
+            const touchedTime = state.dragStartTime + (touchOffsetFromCenter / pxPerSec);
+
+            state.longPressTimer = setTimeout(() => {
+                const pinIdx = state.pins.findIndex((p, idx) => idx > 0 && idx < state.pins.length - 1 && Math.abs(p - touchedTime) < 0.25);
+                if (pinIdx !== -1) {
+                    state.pins.splice(pinIdx, 1);
+                    state.activeSlotIdx = -1;
+                    if (navigator.vibrate) navigator.vibrate([30, 50, 30]);
+                    showToast('🗑️ ลบหมุดจังหวะแล้ว');
+                    drawWaveform();
+                }
+            }, 550);
+        }, { passive: true });
+
+        waveformCanvas.addEventListener('touchmove', (e) => {
+            if (!state.isDraggingWaveform || !state.audioLoaded) return;
+            clearTimeout(state.longPressTimer);
+            const touch = e.touches[0];
+            const deltaX = touch.clientX - state.dragStartX;
+            const newTime = Math.max(0, Math.min(state.duration, state.dragStartTime - (deltaX / pxPerSec)));
+            setCurrentAudioTime(newTime);
+            drawWaveform();
+            renderPreviewFrame();
+        }, { passive: true });
+
+        waveformCanvas.addEventListener('touchend', () => {
+            state.isDraggingWaveform = false;
+            clearTimeout(state.longPressTimer);
+            if (!state.isPlaying && state.audioLoaded) {
+                state.lastSeekAt = 0;
+                state.activeSlotIdx = -1;
+                renderPreviewFrame();
+            }
+        });
+
+        // --- Drawing Waveform & Beat Grid ---
+        function drawWaveform() {
+            const width = waveformCanvas.width / window.devicePixelRatio;
+            const height = waveformCanvas.height / window.devicePixelRatio;
+            waveCtx.clearRect(0, 0, width, height);
+
+            const centerX = width / 2;
+            const currentTime = getCurrentAudioTime();
+
+            // Draw Beat Grid Lines
+            const beatInterval = (60 / state.bpm) / state.gridRatio;
+            if (state.duration > 0 && beatInterval > 0.05) {
+                const startBeat = Math.max(0, Math.floor((currentTime - centerX / pxPerSec) / beatInterval));
+                const endBeat = Math.ceil((currentTime + centerX / pxPerSec) / beatInterval);
+                waveCtx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
+                waveCtx.lineWidth = 1;
+                for (let b = startBeat; b <= endBeat; b++) {
+                    const bx = centerX + (b * beatInterval - currentTime) * pxPerSec;
+                    waveCtx.beginPath();
+                    waveCtx.moveTo(bx, 0);
+                    waveCtx.lineTo(bx, height);
+                    waveCtx.stroke();
+                }
+            }
+
+            // Draw Slot Video Assignment Highlights
+            for (let i = 0; i < state.pins.length - 1; i++) {
+                const x1 = centerX + (state.pins[i] - currentTime) * pxPerSec;
+                const x2 = centerX + (state.pins[i + 1] - currentTime) * pxPerSec;
+                if (x2 < 0 || x1 > width) continue;
+
+                if (state.slotAssignments[i]) {
+                    waveCtx.fillStyle = 'rgba(139, 92, 246, 0.22)';
+                    waveCtx.fillRect(x1, 0, x2 - x1, height);
+                    waveCtx.fillStyle = '#c4b5fd';
+                    waveCtx.font = '10px Kanit';
+                    waveCtx.fillText(`🎬 #${i + 1}`, Math.max(x1 + 4, 4), 12);
+                }
+            }
+
+            // Draw Audio Peaks
+            if (state.peaks.length > 0) {
+                const samplesPerSec = 50;
+                waveCtx.fillStyle = '#ec4899';
+                for (let i = 0; i < state.peaks.length; i++) {
+                    const t = i / samplesPerSec;
+                    const x = centerX + (t - currentTime) * pxPerSec;
+                    if (x < -5 || x > width + 5) continue;
+
+                    const barH = Math.max(3, state.peaks[i] * (height * 0.65));
+                    waveCtx.fillRect(x, (height - barH) / 2, 1.5, barH);
+                }
+            }
+
+            // Draw Pins
+            state.pins.forEach((pinTime) => {
+                const px = centerX + (pinTime - currentTime) * pxPerSec;
+                if (px < -10 || px > width + 10) return;
+
+                waveCtx.strokeStyle = '#38bdf8';
+                waveCtx.lineWidth = 2;
+                waveCtx.beginPath();
+                waveCtx.moveTo(px, 0);
+                waveCtx.lineTo(px, height);
+                waveCtx.stroke();
+
+                waveCtx.fillStyle = '#0284c7';
+                waveCtx.beginPath();
+                waveCtx.arc(px, 10, 5, 0, Math.PI * 2);
+                waveCtx.fill();
+            });
+        }
+
+        // --- Persistent Native Video Pool Stage & CSS FX Renderer ---
+        function renderPreviewFrame() {
+            if (!state.audioLoaded) return;
+
+            const currentTime = getCurrentAudioTime();
+            const slotIdx = getCurrentSlotIndex();
+            document.getElementById('currentSlotDisplay').innerText = `${slotIdx + 1} / ${Math.max(1, state.pins.length - 1)}`;
+            document.getElementById('currentTimeDisplay').innerText = formatTime(currentTime);
+
+            const videoId = state.slotAssignments[slotIdx];
+            const videoObj = state.videos.find(v => v.id === videoId);
+            const flashOverlay = document.getElementById('flashOverlay');
+            flashOverlay.style.opacity = '0';
+
+            // Hide all inactive pool videos without changing their src
+            state.videos.forEach(v => {
+                if (v.id !== videoId && v.videoEl) {
+                    v.videoEl.classList.add('opacity-0');
+                    if (!v.videoEl.paused) v.videoEl.pause();
+                }
+            });
+
+            if (!videoObj || !videoObj.videoEl) {
+                state.activeVideoId = null;
+                state.activeSlotIdx = -1;
+                noClipMessage.classList.remove('hidden');
+                noClipMessage.firstElementChild.innerText = `ช่องที่ ${slotIdx + 1} (ยังไม่ได้ใส่คลิปวิดีโอ)`;
+                if (state.isRecordingExport) {
+                    prevCtx.fillStyle = '#000';
+                    prevCtx.fillRect(0, 0, previewCanvas.width, previewCanvas.height);
+                }
+                return;
+            }
+
+            const stageVid = videoObj.videoEl;
+
+            if (videoObj.hasError || stageVid.error) {
+                noClipMessage.classList.remove('hidden');
+                noClipMessage.firstElementChild.innerText = '⚠️ วิดีโอนี้ใช้รหัสภาพที่มือถือไม่รองรับในเว็บ (แนะนำแปลงเป็น MP4 H.264)';
+                return;
+            }
+
+            noClipMessage.classList.add('hidden');
+            stageVid.classList.remove('opacity-0');
+
+            const slotStart = state.pins[slotIdx];
+            const slotEnd = state.pins[slotIdx + 1] || state.duration;
+            const elapsed = Math.max(0, currentTime - slotStart);
+            const slotLen = Math.max(0.1, slotEnd - slotStart);
+
+            if (state.activeVideoId !== videoId) {
+                state.activeVideoId = videoId;
+                state.pendingSeekTime = null;
+            }
+
+            // Seek to slot start when entering a new beat slot
+            if (state.activeSlotIdx !== slotIdx) {
+                state.activeSlotIdx = slotIdx;
+                if (stageVid.readyState >= 1) {
+                    safeSeekVideo(stageVid, elapsed);
+                }
+            }
+
+            // Sync Play / Pause / Scrubbing directly on the already-decoded <video> element
+            if (state.isPlaying) {
+                stageVid.playbackRate = state.speed;
+                if (stageVid.paused && stageVid.readyState >= 2) {
+                    stageVid.play().catch(() => {});
+                }
+            } else {
+                if (!stageVid.paused) stageVid.pause();
+                if (stageVid.readyState >= 1) {
+                    const dur = stageVid.duration || 1;
+                    const targetT = elapsed % dur;
+                    if (Math.abs((stageVid.currentTime || 0) - targetT) > 0.08) {
+                        safeSeekVideo(stageVid, elapsed);
+                    }
+                }
+            }
+
+            // Apply Hardware-Accelerated CSS Transform FX on the visible video element
+            const style = document.getElementById('transitionStyle').value;
+            const maxZoom = (parseFloat(document.getElementById('zoomPercent').value) || 120) / 100;
+            const zoomDur = parseFloat(document.getElementById('zoomDuration').value) || 0.4;
+            const progress = Math.min(1, elapsed / zoomDur);
+            const easeOut = 1 - Math.pow(1 - progress, 3);
+
+            let scale = 1.0;
+            let rotationDeg = 0;
+            let offsetX = 0;
+            let offsetY = 0;
+            let flashAlpha = 0;
+
+            if (style === 'zoomOut') {
+                scale = maxZoom - (maxZoom - 1) * easeOut;
+            } else if (style === 'zoomIn') {
+                scale = 1 + (maxZoom - 1) * easeOut;
+            } else if (style === 'beatBounce') {
+                scale = 1 + (maxZoom - 1) * Math.sin(progress * Math.PI);
+            } else if (style === 'bassShake') {
+                const intensity = (1 - progress) * 14;
+                offsetX = (Math.random() - 0.5) * intensity;
+                offsetY = (Math.random() - 0.5) * intensity;
+                scale = 1.08;
+            } else if (style === 'whiteFlash') {
+                scale = maxZoom - (maxZoom - 1) * easeOut;
+                flashAlpha = Math.max(0, (1 - progress * 2) * 0.75);
+                flashOverlay.style.opacity = flashAlpha.toString();
+            } else if (style === 'tiltZoom') {
+                scale = maxZoom - (maxZoom - 1) * easeOut;
+                rotationDeg = (1 - easeOut) * 5 * (slotIdx % 2 === 0 ? 1 : -1);
+            } else if (style === 'whipZoom') {
+                scale = 1 + (maxZoom * 1.4 - 1) * (1 - Math.pow(1 - progress, 5));
+            } else if (style === 'slowCreep') {
+                scale = 1 + (maxZoom - 1) * (elapsed / slotLen);
+            }
+
+            stageVid.style.transform = `translate3d(${offsetX}px, ${offsetY}px, 0) rotate(${rotationDeg}deg) scale(${scale})`;
+
+            // Mirror frame to recording canvas if exporting
+            if (state.isRecordingExport) {
+                const cw = previewCanvas.width;
+                const ch = previewCanvas.height;
+                prevCtx.fillStyle = '#000';
+                prevCtx.fillRect(0, 0, cw, ch);
+
+                if (stageVid.readyState >= 2 && stageVid.videoWidth > 0) {
+                    prevCtx.save();
+                    prevCtx.translate(cw / 2 + offsetX, ch / 2 + offsetY);
+                    prevCtx.rotate((rotationDeg * Math.PI) / 180);
+                    prevCtx.scale(scale, scale);
+                    const vRatio = stageVid.videoWidth / stageVid.videoHeight;
+                    const cRatio = cw / ch;
+                    let drawW = cw, drawH = ch;
+                    if (vRatio > cRatio) drawH = cw / vRatio;
+                    else drawW = ch * vRatio;
+                    prevCtx.drawImage(stageVid, -drawW / 2, -drawH / 2, drawW, drawH);
+                    prevCtx.restore();
+                }
+
+                if (flashAlpha > 0) {
+                    prevCtx.fillStyle = `rgba(255, 255, 255, ${flashAlpha})`;
+                    prevCtx.fillRect(0, 0, cw, ch);
+                }
+
+                const pct = Math.min(100, Math.round((currentTime / state.duration) * 100));
+                document.getElementById('recordingText').innerText = `กำลัง Render วิดีโอ... ${pct}%`;
+            }
+        }
+
+        function mainLoop() {
+            if (state.isPlaying) {
+                drawWaveform();
+                renderPreviewFrame();
+            }
+            requestAnimationFrame(mainLoop);
+        }
+
+        // --- Project Save / Load & Export ---
+        function openProjectModal() {
+            document.getElementById('projectModal').classList.remove('hidden');
+        }
+        function closeProjectModal() {
+            document.getElementById('projectModal').classList.add('hidden');
+        }
+
+        function saveProjectJSON() {
+            const data = {
+                version: 'v7-mobile',
+                bpm: state.bpm,
+                gridRatio: state.gridRatio,
+                pins: state.pins,
+                slotAssignments: state.slotAssignments,
+                fx: {
+                    style: document.getElementById('transitionStyle').value,
+                    zoom: document.getElementById('zoomPercent').value,
+                    zoomDur: document.getElementById('zoomDuration').value,
+                    fadeDur: document.getElementById('fadeDuration').value
+                }
+            };
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `rhythm-project-${Date.now()}.json`;
+            a.click();
+            closeProjectModal();
+            showToast('💾 บันทึกไฟล์โปรเจกต์แล้ว');
+        }
+
+        document.getElementById('loadJsonInput').addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            try {
+                const text = await file.text();
+                const data = JSON.parse(text);
+                if (data.bpm) {
+                    state.bpm = data.bpm;
+                    document.getElementById('bpmInput').value = data.bpm;
+                }
+                if (data.gridRatio) setGrid(data.gridRatio);
+                if (data.pins) state.pins = data.pins;
+                if (data.slotAssignments) state.slotAssignments = data.slotAssignments;
+                if (data.fx) {
+                    document.getElementById('transitionStyle').value = data.fx.style || 'zoomOut';
+                    document.getElementById('zoomPercent').value = data.fx.zoom || 120;
+                    document.getElementById('zoomValDisplay').innerText = (data.fx.zoom || 120) + '%';
+                    document.getElementById('zoomDuration').value = data.fx.zoomDur || 0.4;
+                    document.getElementById('fadeDuration').value = data.fx.fadeDur || 0.25;
+                }
+                state.activeSlotIdx = -1;
+                drawWaveform();
+                renderPreviewFrame();
+                closeProjectModal();
+                showToast('📂 โหลดโปรเจกต์สำเร็จ!');
+            } catch (err) {
+                showToast('❌ ไฟล์โปรเจกต์ไม่ถูกต้อง');
+            }
+        });
+
+        function stopExportEarly() {
+            if (state.activeRecorder && state.activeRecorder.state === 'recording') {
+                state.activeRecorder.stop();
+            }
+            if (state.isPlaying) togglePlay();
+        }
+
+        function exportVideoWebM() {
+            if (!state.audioLoaded) return showToast('กรุณาเลือกไฟล์เพลงก่อน Render');
+            if (typeof MediaRecorder === 'undefined' || !previewCanvas.captureStream) {
+                showToast('❌ เบราว์เซอร์นี้ไม่รองรับการบันทึกวิดีโอ กรุณาเปิดผ่าน Google Chrome');
+                return;
+            }
+
+            closeProjectModal();
+            document.getElementById('renderedResultBox').classList.add('hidden');
+            document.getElementById('recordingBanner').classList.remove('hidden');
+
+            if (state.speed !== 1.0) setSpeed(1.0);
+            if (state.isPlaying) togglePlay();
+
+            setCurrentAudioTime(0);
+            previewCanvas.width = 720;
+            previewCanvas.height = 405;
+            prevCtx.fillStyle = '#000';
+            prevCtx.fillRect(0, 0, previewCanvas.width, previewCanvas.height);
+
+            const videoStream = previewCanvas.captureStream(30);
+            const combinedTracks = [...videoStream.getVideoTracks()];
+
+            if (state.useWebAudioPlayback && state.audioStreamDest && state.audioStreamDest.stream) {
+                const audioTracks = state.audioStreamDest.stream.getAudioTracks();
+                if (audioTracks.length > 0) combinedTracks.push(audioTracks[0]);
+            }
+
+            const finalStream = new MediaStream(combinedTracks);
+
+            const candidateTypes = [
+                'video/mp4',
+                'video/webm;codecs=vp8,opus',
+                'video/webm;codecs=vp9,opus',
+                'video/webm'
+            ];
+            let selectedMime = '';
+            for (const t of candidateTypes) {
+                if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) {
+                    selectedMime = t;
+                    break;
+                }
+            }
+
+            let recorder;
+            try {
+                recorder = selectedMime
+                    ? new MediaRecorder(finalStream, { mimeType: selectedMime })
+                    : new MediaRecorder(finalStream);
+            } catch (err) {
+                document.getElementById('recordingBanner').classList.add('hidden');
+                showToast('❌ ไม่สามารถเริ่มตัวบันทึกวิดีโอบนอุปกรณ์นี้ได้');
+                return;
+            }
+
+            state.activeRecorder = recorder;
+            state.isRecordingExport = true;
+            const chunks = [];
+
+            recorder.ondataavailable = e => {
+                if (e.data && e.data.size > 0) chunks.push(e.data);
+            };
+
+            recorder.onstop = () => {
+                state.isRecordingExport = false;
+                state.activeRecorder = null;
+                document.getElementById('recordingBanner').classList.add('hidden');
+
+                if (!chunks.length) {
+                    showToast('❌ ไม่มีข้อมูลเฟรมวิดีโอถูกบันทึก');
+                    return;
+                }
+
+                const outType = recorder.mimeType || selectedMime || 'video/webm';
+                const ext = outType.includes('mp4') ? 'mp4' : 'webm';
+                const blob = new Blob(chunks, { type: outType });
+                const outUrl = URL.createObjectURL(blob);
+
+                const previewVid = document.getElementById('renderedPreviewPlayer');
+                const dlLink = document.getElementById('renderedDownloadLink');
+                previewVid.src = outUrl;
+                dlLink.href = outUrl;
+                dlLink.download = `rhythm-sync-${Date.now()}.${ext}`;
+                document.getElementById('renderedResultBox').classList.remove('hidden');
+                openProjectModal();
+                showToast('✅ Render เสร็จแล้ว! กดปุ่มบันทึกไฟล์ด้านล่าง');
+            };
+
+            recorder.start(250);
+            togglePlay();
+
+            const checkEnd = setInterval(() => {
+                if (!state.isRecordingExport) {
+                    clearInterval(checkEnd);
+                    return;
+                }
+                if (!state.isPlaying || getCurrentAudioTime() >= state.duration - 0.05) {
+                    clearInterval(checkEnd);
+                    if (recorder.state === 'recording') recorder.stop();
+                }
+            }, 200);
+        }
+
+        function exportStandaloneHTML() {
+            const htmlContent = document.documentElement.outerHTML;
+            const blob = new Blob([htmlContent], { type: 'text/html' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'rhythm-sync-studio-mobile.html';
+            a.click();
+            closeProjectModal();
+            showToast('⬇ ส่งออกไฟล์ HTML เรียบร้อย');
+        }
+
+        // --- Helpers ---
+        function formatTime(sec) {
+            if (!sec || isNaN(sec)) return '00:00.0';
+            const m = Math.floor(sec / 60).toString().padStart(2, '0');
+            const s = Math.floor(sec % 60).toString().padStart(2, '0');
+            const ms = Math.floor((sec % 1) * 10);
+            return `${m}:${s}.${ms}`;
+        }
+    </script>
+</body>
+</html>
