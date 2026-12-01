@@ -84,7 +84,7 @@
 
     <!-- Video Preview Stage -->
     <section class="relative w-full bg-black flex items-center justify-center shrink-0 border-b border-zinc-800 overflow-hidden" style="height: 32dvh;">
-        <!-- Single Hardware-Accelerated Stage Video with Rounded Corner Keyframe Morph -->
+        <!-- Single Hardware-Accelerated Stage Video -->
         <div id="videoStageContainer" class="relative w-full h-full flex items-center justify-center overflow-hidden pointer-events-none">
             <video id="activeStageVideo" playsinline webkit-playsinline muted loop preload="auto" class="w-full h-full object-contain opacity-0"></video>
         </div>
@@ -97,7 +97,7 @@
             <span class="text-xs text-zinc-400">ช่องที่ 1 (ยังไม่ได้ใส่คลิปวิดีโอ)</span>
         </div>
         
-        <!-- Independent Glow Frame Tunnel Overlay -->
+        <!-- Soft Inner Vignette Glow Overlay (Full-Bleed Style) -->
         <div id="glowFrameOverlay" class="absolute inset-0 opacity-0 pointer-events-none z-10"></div>
 
         <!-- White Flash Effect Overlay -->
@@ -232,7 +232,7 @@
 
         <!-- TAB 2: Beat & Speed Settings -->
         <div id="panel-beat" class="hidden space-y-4">
-            <!-- Drum-Only Auto Beat Generator (Anti-Sub-Bass + Adaptive Peak Catcher) -->
+            <!-- Drum-Only Auto Beat Generator -->
             <div class="bg-gradient-to-br from-zinc-900 to-zinc-900/80 p-3 rounded-xl border border-pink-500/30 space-y-3">
                 <div class="flex items-center justify-between">
                     <label class="text-xs font-bold text-pink-400 flex items-center gap-1.5">
@@ -313,12 +313,12 @@
             </div>
         </div>
 
-        <!-- TAB 3: Transition & Independent Glow Frame Effects -->
+        <!-- TAB 3: Transition & Independent Soft Inner Glow Effect -->
         <div id="panel-fx" class="hidden space-y-3">
             <!-- Primary Motion Transition Style -->
             <div class="bg-zinc-900 p-3 rounded-xl border border-zinc-800 space-y-3">
                 <div>
-                    <label class="text-xs font-semibold text-zinc-300 block mb-1.5">สไตล์รอยต่อหลัก (ใช้ร่วมกับ Glow Frame ได้ทุกแบบ)</label>
+                    <label class="text-xs font-semibold text-zinc-300 block mb-1.5">สไตล์รอยต่อหลัก (ใช้ร่วมกับแสงขอบฟุ้งได้ทุกแบบ)</label>
                     <select id="transitionStyle" onchange="renderPreviewFrame()" class="w-full bg-zinc-950 border border-zinc-700 rounded-lg p-2.5 text-xs text-white focus:border-pink-500 outline-none">
                         <option value="zoomOut">Zoom Out (พุ่งเข้าแล้วถอยรับจังหวะ)</option>
                         <option value="zoomIn">Zoom In (ซูมเจาะเข้าตามเวลา)</option>
@@ -351,14 +351,14 @@
                 </div>
             </div>
 
-            <!-- Independent Glow Frame & Rounded Corner Overlay Module -->
+            <!-- Independent Soft Inner Edge Glow Overlay Module -->
             <div class="bg-zinc-900 p-3 rounded-xl border border-pink-500/30 space-y-3">
                 <div class="flex items-center justify-between">
                     <div class="flex items-center gap-2">
                         <span class="text-base">✨</span>
                         <div>
-                            <span class="text-xs font-bold text-pink-400 block leading-tight">Glow Frame + มุมโค้ง</span>
-                            <span class="text-[10px] text-zinc-400">เปิดซ้อนทับได้กับทุกสไตล์รอยต่อ</span>
+                            <span class="text-xs font-bold text-pink-400 block leading-tight">แสงขอบฟุ้งนุ่มๆ (Soft Edge Glow)</span>
+                            <span class="text-[10px] text-zinc-400">เต็มเฟรมไม่มีกรอบหนา เปิดใช้ร่วมกับทุกเอฟเฟกต์ได้</span>
                         </div>
                     </div>
                     <label class="relative inline-flex items-center cursor-pointer">
@@ -370,7 +370,7 @@
                 <!-- Color Picker & Quick Color Swatches -->
                 <div class="space-y-1.5">
                     <div class="flex items-center justify-between">
-                        <span class="text-[11px] text-zinc-300">สีแสงกรอบเรืองแสง (Glow Color)</span>
+                        <span class="text-[11px] text-zinc-300">สีแสงขอบ (Glow Color)</span>
                         <div class="flex items-center gap-1.5">
                             <span id="glowColorHex" class="text-[10px] font-mono text-zinc-400 uppercase">#ec4899</span>
                             <input type="color" id="glowFrameColor" value="#ec4899" oninput="setGlowColor(this.value)" class="w-7 h-7 cursor-pointer">
@@ -387,7 +387,7 @@
                     </div>
                 </div>
 
-                <!-- Glow Intensity & Corner Radius Sliders -->
+                <!-- Glow Intensity & Soft Spread Sliders -->
                 <div class="grid grid-cols-2 gap-3 pt-1">
                     <div>
                         <div class="flex justify-between text-[11px] mb-1">
@@ -398,10 +398,10 @@
                     </div>
                     <div>
                         <div class="flex justify-between text-[11px] mb-1">
-                            <span class="text-zinc-400">ความโค้งมุม</span>
-                            <span id="cornerRadiusDisplay" class="font-bold text-pink-400">28px</span>
+                            <span class="text-zinc-400">ความฟุ้งแสงขอบ</span>
+                            <span id="glowSpreadDisplay" class="font-bold text-pink-400">32px</span>
                         </div>
-                        <input type="range" id="cornerRadius" min="0" max="60" value="28" oninput="document.getElementById('cornerRadiusDisplay').innerText = this.value + 'px'; renderPreviewFrame();">
+                        <input type="range" id="glowSpread" min="10" max="70" value="32" oninput="document.getElementById('glowSpreadDisplay').innerText = this.value + 'px'; renderPreviewFrame();">
                     </div>
                 </div>
             </div>
@@ -1517,7 +1517,7 @@
             });
         }
 
-        // --- Color & Glow Frame Helpers ---
+        // --- Color & Soft Inner Vignette Glow Helpers (Full-Bleed Style, No Thick Outer Box) ---
         function setGlowColor(hex) {
             document.getElementById('glowFrameColor').value = hex;
             document.getElementById('glowColorHex').innerText = hex;
@@ -1537,44 +1537,59 @@
             };
         }
 
-        function drawCustomGlowFrameToCanvas(ctx, cw, ch, glowIntensity, rgb) {
+        // Draws ONLY the soft, feathered inner edge vignette glow (no hard border, no inset box)
+        function drawSoftInnerGlowToCanvas(ctx, cw, ch, glowIntensity, rgb, spreadPx) {
             if (glowIntensity <= 0.01) return;
             ctx.save();
-            const borderThick = Math.round(Math.min(cw, ch) * 0.14);
+
+            const lightR = Math.min(255, rgb.r + 35);
+            const lightG = Math.min(255, rgb.g + 35);
+            const lightB = Math.min(255, rgb.b + 35);
+
+            // Soft radial vignette fading smoothly from transparent center to feathered glowing edges
+            const innerRatio = Math.max(0.25, 0.58 - (spreadPx / 180));
             const grad = ctx.createRadialGradient(
-                cw / 2, ch / 2, Math.min(cw, ch) * 0.18,
-                cw / 2, ch / 2, Math.max(cw, ch) * 0.68
+                cw / 2, ch / 2, Math.min(cw, ch) * innerRatio,
+                cw / 2, ch / 2, Math.max(cw, ch) * 0.72
             );
-            grad.addColorStop(0, 'rgba(255, 255, 255, 0)');
-            grad.addColorStop(0.55, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${0.20 * glowIntensity})`);
-            grad.addColorStop(0.85, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${0.58 * glowIntensity})`);
-            grad.addColorStop(1, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${0.90 * glowIntensity})`);
+            grad.addColorStop(0, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0)`);
+            grad.addColorStop(0.62, `rgba(${lightR}, ${lightG}, ${lightB}, ${0.16 * glowIntensity})`);
+            grad.addColorStop(0.88, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${0.42 * glowIntensity})`);
+            grad.addColorStop(1, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${0.65 * glowIntensity})`);
 
             ctx.fillStyle = grad;
             ctx.fillRect(0, 0, cw, ch);
 
-            ctx.strokeStyle = `rgba(${Math.min(255, rgb.r + 35)}, ${Math.min(255, rgb.g + 35)}, ${Math.min(255, rgb.b + 35)}, ${0.92 * glowIntensity})`;
-            ctx.lineWidth = borderThick * 0.35;
-            ctx.strokeRect(0, 0, cw, ch);
+            // Feathered 4-edge linear inner bloom to match CSS inset box-shadow softness
+            const edgeDepth = Math.round(spreadPx * 1.8);
+            const topGrad = ctx.createLinearGradient(0, 0, 0, edgeDepth);
+            topGrad.addColorStop(0, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${0.45 * glowIntensity})`);
+            topGrad.addColorStop(1, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0)`);
+            ctx.fillStyle = topGrad;
+            ctx.fillRect(0, 0, cw, edgeDepth);
+
+            const botGrad = ctx.createLinearGradient(0, ch - edgeDepth, 0, ch);
+            botGrad.addColorStop(0, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0)`);
+            botGrad.addColorStop(1, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${0.45 * glowIntensity})`);
+            ctx.fillStyle = botGrad;
+            ctx.fillRect(0, ch - edgeDepth, cw, edgeDepth);
+
+            const leftGrad = ctx.createLinearGradient(0, 0, edgeDepth, 0);
+            leftGrad.addColorStop(0, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${0.45 * glowIntensity})`);
+            leftGrad.addColorStop(1, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0)`);
+            ctx.fillStyle = leftGrad;
+            ctx.fillRect(0, 0, edgeDepth, ch);
+
+            const rightGrad = ctx.createLinearGradient(cw - edgeDepth, 0, cw, 0);
+            rightGrad.addColorStop(0, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0)`);
+            rightGrad.addColorStop(1, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${0.45 * glowIntensity})`);
+            ctx.fillStyle = rightGrad;
+            ctx.fillRect(cw - edgeDepth, 0, edgeDepth, ch);
+
             ctx.restore();
         }
 
-        function traceRoundedRectPath(ctx, x, y, w, h, r) {
-            const radius = Math.max(0, Math.min(r, Math.min(w, h) / 2));
-            ctx.beginPath();
-            ctx.moveTo(x + radius, y);
-            ctx.lineTo(x + w - radius, y);
-            ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
-            ctx.lineTo(x + w, y + h - radius);
-            ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
-            ctx.lineTo(x + radius, y + h);
-            ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
-            ctx.lineTo(x, y + radius);
-            ctx.quadraticCurveTo(x, y, x + radius, y);
-            ctx.closePath();
-        }
-
-        // --- Single Hardware Stage Video Renderer with Independent Glow Frame + All Transitions ---
+        // --- Single Hardware Stage Video Renderer with Full-Bleed Soft Inner Glow + All Transitions ---
         function renderPreviewFrame() {
             if (!state.audioLoaded) return;
 
@@ -1587,13 +1602,9 @@
             const videoObj = state.videos.find(v => v.id === videoId);
             const flashOverlay = document.getElementById('flashOverlay');
             const glowFrameOverlay = document.getElementById('glowFrameOverlay');
-            const stageContainer = document.getElementById('videoStageContainer');
 
             flashOverlay.style.opacity = '0';
             glowFrameOverlay.style.opacity = '0';
-            activeStageVideo.style.borderRadius = '0px';
-            activeStageVideo.style.boxShadow = 'none';
-            stageContainer.style.background = 'transparent';
 
             if (!videoObj) {
                 if (!activeStageVideo.classList.contains('opacity-0')) {
@@ -1705,41 +1716,30 @@
                 scale = 1 + (maxZoom - 1) * (elapsed / slotLen);
             }
 
-            // 2. Independent Toggleable Glow Frame + Rounded Corner Overlay (Composited on top of ANY transition)
+            // 2. Independent Toggleable Soft Inner Edge Glow (Full-Bleed, No Thick Frame, No Video Shrinking)
             const isGlowEnabled = document.getElementById('glowFrameToggle').checked;
             const glowColorHex = document.getElementById('glowFrameColor').value || '#ec4899';
             const glowRgb = hexToRgb(glowColorHex);
             const baseIntensity = (parseFloat(document.getElementById('glowIntensity').value) || 85) / 100;
-            const maxRadius = parseFloat(document.getElementById('cornerRadius').value) || 0;
+            const spreadPx = parseFloat(document.getElementById('glowSpread').value) || 32;
 
-            const cornerPulse = Math.pow(1 - progress, 1.6);
-            let activeRadiusPx = 0;
             let activeGlowAlpha = 0;
 
             if (isGlowEnabled) {
-                // Smooth card inset + rounded corner pulse on keyframe cut
-                const insetScale = 1 - 0.08 * cornerPulse;
-                scale *= insetScale;
+                activeGlowAlpha = baseIntensity * Math.max(0.28, 1 - progress * 0.65);
 
-                activeRadiusPx = Math.round(maxRadius * (0.35 + 0.65 * cornerPulse));
-                activeGlowAlpha = baseIntensity * Math.max(0.25, 1 - progress * 0.68);
+                const lightR = Math.min(255, glowRgb.r + 40);
+                const lightG = Math.min(255, glowRgb.g + 40);
+                const lightB = Math.min(255, glowRgb.b + 40);
 
-                activeStageVideo.style.borderRadius = `${activeRadiusPx}px`;
-                activeStageVideo.style.boxShadow = `0 0 ${Math.round(26 * activeGlowAlpha)}px rgba(${glowRgb.r}, ${glowRgb.g}, ${glowRgb.b}, ${0.88 * activeGlowAlpha}), inset 0 0 ${Math.round(18 * activeGlowAlpha)}px rgba(${glowRgb.r}, ${glowRgb.g}, ${glowRgb.b}, ${0.65 * activeGlowAlpha})`;
-
-                stageContainer.style.background = `radial-gradient(circle at center, rgba(255,255,255,${0.08 * activeGlowAlpha}) 0%, rgba(${glowRgb.r},${glowRgb.g},${glowRgb.b},${0.30 * activeGlowAlpha}) 62%, rgba(${glowRgb.r},${glowRgb.g},${glowRgb.b},${0.78 * activeGlowAlpha}) 100%)`;
-
-                const lightR = Math.min(255, glowRgb.r + 45);
-                const lightG = Math.min(255, glowRgb.g + 45);
-                const lightB = Math.min(255, glowRgb.b + 45);
-                glowFrameOverlay.style.background = `radial-gradient(circle at center, rgba(255,255,255,0) 48%, rgba(${lightR},${lightG},${lightB},0.52) 84%, rgba(${glowRgb.r},${glowRgb.g},${glowRgb.b},0.92) 100%)`;
-                glowFrameOverlay.style.boxShadow = `inset 0 0 28px rgba(${glowRgb.r}, ${glowRgb.g}, ${glowRgb.b}, 0.95)`;
+                glowFrameOverlay.style.background = `radial-gradient(circle at center, rgba(255,255,255,0) 52%, rgba(${lightR},${lightG},${lightB},0.35) 86%, rgba(${glowRgb.r},${glowRgb.g},${glowRgb.b},0.72) 100%)`;
+                glowFrameOverlay.style.boxShadow = `inset 0 0 ${spreadPx}px rgba(${glowRgb.r}, ${glowRgb.g}, ${glowRgb.b}, 0.92), inset 0 0 ${Math.round(spreadPx * 1.8)}px rgba(${glowRgb.r}, ${glowRgb.g}, ${glowRgb.b}, 0.45)`;
                 glowFrameOverlay.style.opacity = activeGlowAlpha.toString();
             }
 
             activeStageVideo.style.transform = `translate3d(${offsetX}px, ${offsetY}px, 0) rotate(${rotationDeg}deg) scale(${scale})`;
 
-            // Mirror frame to recording canvas with Frame-Hold Cache + Independent Glow Frame
+            // Mirror frame to recording canvas with Frame-Hold Cache + Soft Inner Edge Glow
             if (state.isRecordingExport) {
                 const cw = previewCanvas.width;
                 const ch = previewCanvas.height;
@@ -1765,34 +1765,20 @@
                         : 1;
 
                     if (fadeAlpha >= 0.99) {
-                        prevCtx.fillStyle = isGlowEnabled
-                            ? `rgb(${Math.round(glowRgb.r * 0.18)}, ${Math.round(glowRgb.g * 0.18)}, ${Math.round(glowRgb.b * 0.18)})`
-                            : '#000';
+                        prevCtx.fillStyle = '#000';
                         prevCtx.fillRect(0, 0, cw, ch);
                     }
-
-                    if (isGlowEnabled) {
-                        drawCustomGlowFrameToCanvas(prevCtx, cw, ch, activeGlowAlpha * 0.85, glowRgb);
-                    }
-
-                    const exportRadius = isGlowEnabled ? Math.round(activeRadiusPx * 1.6) : 0;
 
                     prevCtx.save();
                     prevCtx.globalAlpha = fadeAlpha;
                     prevCtx.translate(cw / 2 + offsetX, ch / 2 + offsetY);
                     prevCtx.rotate((rotationDeg * Math.PI) / 180);
                     prevCtx.scale(scale, scale);
-
-                    if (exportRadius > 0) {
-                        traceRoundedRectPath(prevCtx, -cw / 2, -ch / 2, cw, ch, exportRadius);
-                        prevCtx.clip();
-                    }
-
                     prevCtx.drawImage(lastFrameCanvas, -cw / 2, -ch / 2, cw, ch);
                     prevCtx.restore();
 
                     if (isGlowEnabled) {
-                        drawCustomGlowFrameToCanvas(prevCtx, cw, ch, activeGlowAlpha, glowRgb);
+                        drawSoftInnerGlowToCanvas(prevCtx, cw, ch, activeGlowAlpha, glowRgb, spreadPx);
                     }
                 }
 
@@ -1834,7 +1820,7 @@
                     glowEnabled: document.getElementById('glowFrameToggle').checked,
                     glowColor: document.getElementById('glowFrameColor').value,
                     glowIntensity: document.getElementById('glowIntensity').value,
-                    cornerRadius: document.getElementById('cornerRadius').value,
+                    glowSpread: document.getElementById('glowSpread').value,
                     zoom: document.getElementById('zoomPercent').value,
                     zoomDur: document.getElementById('zoomDuration').value,
                     fadeDur: document.getElementById('fadeDuration').value
@@ -1874,9 +1860,9 @@
                         document.getElementById('glowIntensity').value = data.fx.glowIntensity;
                         document.getElementById('glowIntensityDisplay').innerText = data.fx.glowIntensity + '%';
                     }
-                    if (data.fx.cornerRadius !== undefined) {
-                        document.getElementById('cornerRadius').value = data.fx.cornerRadius;
-                        document.getElementById('cornerRadiusDisplay').innerText = data.fx.cornerRadius + 'px';
+                    if (data.fx.glowSpread !== undefined) {
+                        document.getElementById('glowSpread').value = data.fx.glowSpread;
+                        document.getElementById('glowSpreadDisplay').innerText = data.fx.glowSpread + 'px';
                     }
                     document.getElementById('zoomPercent').value = data.fx.zoom || 120;
                     document.getElementById('zoomValDisplay').innerText = (data.fx.zoom || 120) + '%';
