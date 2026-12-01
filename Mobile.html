@@ -346,7 +346,8 @@
             dragStartTime: 0,
             longPressTimer: null,
             isRecordingExport: false,
-            activeRecorder: null
+            activeRecorder: null,
+            hasValidCachedFrame: false
         };
 
         const audioPlayer = document.getElementById('audioPlayer');
@@ -356,6 +357,12 @@
         const waveCtx = waveformCanvas.getContext('2d');
         const previewCanvas = document.getElementById('previewCanvas');
         const prevCtx = previewCanvas.getContext('2d');
+
+        // Frame-Hold Cache Canvas: Eliminates black frames during keyframe seeks and clip switches on mobile
+        const lastFrameCanvas = document.createElement('canvas');
+        lastFrameCanvas.width = 720;
+        lastFrameCanvas.height = 405;
+        const lastFrameCtx = lastFrameCanvas.getContext('2d');
 
         // Auto-Recovery Handler for Mobile Hardware Video Decoder Exhaustion
         activeStageVideo.addEventListener('error', () => {
@@ -369,7 +376,6 @@
 
             vidObj.recoverAttempts = (vidObj.recoverAttempts || 0) + 1;
             if (vidObj.recoverAttempts <= 4) {
-                // Re-bind the in-memory Blob URL cleanly to reset the hardware video decoder pipeline
                 const savedSrc = vidObj.url;
                 activeStageVideo.removeAttribute('src');
                 activeStageVideo.load();
@@ -401,7 +407,7 @@
             }
         });
 
-        // Safe Throttled Video Seek Helper (Prevents Android/iOS decoder queue lockup on rapid cuts)
+        // Safe Throttled Video Seek Helper
         function safeSeekVideo(vidEl, targetT) {
             if (!vidEl || !vidEl.src || vidEl.readyState < 1) return;
             const dur = vidEl.duration;
@@ -494,6 +500,8 @@
 
             previewCanvas.width = 720;
             previewCanvas.height = 405;
+            lastFrameCanvas.width = 720;
+            lastFrameCanvas.height = 405;
 
             drawWaveform();
             renderPreviewFrame();
@@ -820,9 +828,8 @@
             renderPreviewFrame();
         }
 
-        // --- In-Memory Blob Video Loader & Thumbnail Generator (Frees Decoder Immediately After Capture) ---
+        // --- In-Memory Blob Video Loader & Thumbnail Generator ---
         async function loadVideoIntoMemory(file) {
-            // Read file into RAM Blob so Android content:// URI permissions never expire mid-playback
             const arrayBuf = await file.arrayBuffer();
             const memBlob = new Blob([arrayBuf], { type: file.type || 'video/mp4' });
             const url = URL.createObjectURL(memBlob);
@@ -842,7 +849,6 @@
                 const finish = (res) => {
                     if (finished) return;
                     finished = true;
-                    // Strictly release hardware decoder slot used for thumbnail
                     tempVid.pause();
                     tempVid.removeAttribute('src');
                     tempVid.load();
@@ -1073,7 +1079,7 @@
             });
         }
 
-        // --- Single Hardware Stage Video Renderer (Zero Decoder Contention) ---
+        // --- Single Hardware Stage Video Renderer with Zero-Black-Frame Caching ---
         function renderPreviewFrame() {
             if (!state.audioLoaded) return;
 
@@ -1094,6 +1100,7 @@
                 }
                 state.activeVideoId = null;
                 state.activeSlotIdx = -1;
+                state.hasValidCachedFrame = false;
                 noClipMessage.classList.remove('hidden');
                 noClipMessage.firstElementChild.innerText = `ช่องที่ ${slotIdx + 1} (ยังไม่ได้ใส่คลิปวิดีโอ)`;
                 if (state.isRecordingExport) {
@@ -1117,8 +1124,9 @@
             const elapsed = Math.max(0, currentTime - slotStart);
             const slotLen = Math.max(0.1, slotEnd - slotStart);
 
-            // Switch source only if clip ID actually changed (Using RAM Blob URL)
-            if (state.activeVideoId !== videoId) {
+            // Switch source only if clip ID actually changed
+            const isClipChanging = state.activeVideoId !== videoId;
+            if (isClipChanging) {
                 state.activeVideoId = videoId;
                 state.pendingSeekTime = null;
                 activeStageVideo.src = videoObj.url;
@@ -1131,10 +1139,9 @@
                 }
             }
 
-            // Seek to slot start only when entering a new beat slot
+            // Seek to slot start when entering a new beat slot
             if (state.activeSlotIdx !== slotIdx) {
                 state.activeSlotIdx = slotIdx;
-                // Only seek if slot duration is long enough or video isn't already playing smoothly
                 if (activeStageVideo.readyState >= 1) {
                     safeSeekVideo(activeStageVideo, elapsed);
                 }
@@ -1161,6 +1168,7 @@
             const style = document.getElementById('transitionStyle').value;
             const maxZoom = (parseFloat(document.getElementById('zoomPercent').value) || 120) / 100;
             const zoomDur = parseFloat(document.getElementById('zoomDuration').value) || 0.4;
+            const fadeDur = parseFloat(document.getElementById('fadeDuration').value) || 0;
             const progress = Math.min(1, elapsed / zoomDur);
             const easeOut = 1 - Math.pow(1 - progress, 3);
 
@@ -1196,24 +1204,44 @@
 
             activeStageVideo.style.transform = `translate3d(${offsetX}px, ${offsetY}px, 0) rotate(${rotationDeg}deg) scale(${scale})`;
 
-            // Mirror frame to recording canvas if exporting
+            // Mirror frame to recording canvas with Frame-Hold Cache (Eliminates black frames during keyframe seeks)
             if (state.isRecordingExport) {
                 const cw = previewCanvas.width;
                 const ch = previewCanvas.height;
-                prevCtx.fillStyle = '#000';
-                prevCtx.fillRect(0, 0, cw, ch);
+                const isVideoFrameReady = activeStageVideo.readyState >= 2 &&
+                                          !activeStageVideo.seeking &&
+                                          activeStageVideo.videoWidth > 0;
 
-                if (activeStageVideo.readyState >= 2 && activeStageVideo.videoWidth > 0) {
-                    prevCtx.save();
-                    prevCtx.translate(cw / 2 + offsetX, ch / 2 + offsetY);
-                    prevCtx.rotate((rotationDeg * Math.PI) / 180);
-                    prevCtx.scale(scale, scale);
+                if (isVideoFrameReady) {
+                    // Draw fresh decoded frame into lastFrameCanvas cache
+                    lastFrameCtx.fillStyle = '#000';
+                    lastFrameCtx.fillRect(0, 0, cw, ch);
                     const vRatio = activeStageVideo.videoWidth / activeStageVideo.videoHeight;
                     const cRatio = cw / ch;
                     let drawW = cw, drawH = ch;
                     if (vRatio > cRatio) drawH = cw / vRatio;
                     else drawW = ch * vRatio;
-                    prevCtx.drawImage(activeStageVideo, -drawW / 2, -drawH / 2, drawW, drawH);
+                    lastFrameCtx.drawImage(activeStageVideo, (cw - drawW) / 2, (ch - drawH) / 2, drawW, drawH);
+                    state.hasValidCachedFrame = true;
+                }
+
+                if (state.hasValidCachedFrame) {
+                    // If cross-fading between keyframes, keep previous frame underneath without wiping to black
+                    const fadeAlpha = (fadeDur > 0 && elapsed < fadeDur && slotIdx > 0)
+                        ? Math.min(1, elapsed / fadeDur)
+                        : 1;
+
+                    if (fadeAlpha >= 0.99) {
+                        prevCtx.fillStyle = '#000';
+                        prevCtx.fillRect(0, 0, cw, ch);
+                    }
+
+                    prevCtx.save();
+                    prevCtx.globalAlpha = fadeAlpha;
+                    prevCtx.translate(cw / 2 + offsetX, ch / 2 + offsetY);
+                    prevCtx.rotate((rotationDeg * Math.PI) / 180);
+                    prevCtx.scale(scale, scale);
+                    prevCtx.drawImage(lastFrameCanvas, -cw / 2, -ch / 2, cw, ch);
                     prevCtx.restore();
                 }
 
@@ -1303,7 +1331,7 @@
             if (state.isPlaying) togglePlay();
         }
 
-        function exportVideoWebM() {
+        async function exportVideoWebM() {
             if (!state.audioLoaded) return showToast('กรุณาเลือกไฟล์เพลงก่อน Render');
             if (typeof MediaRecorder === 'undefined' || !previewCanvas.captureStream) {
                 showToast('❌ เบราว์เซอร์นี้ไม่รองรับการบันทึกวิดีโอ กรุณาเปิดผ่าน Google Chrome');
@@ -1320,8 +1348,41 @@
             setCurrentAudioTime(0);
             previewCanvas.width = 720;
             previewCanvas.height = 405;
+            lastFrameCanvas.width = 720;
+            lastFrameCanvas.height = 405;
+            state.hasValidCachedFrame = false;
+
             prevCtx.fillStyle = '#000';
             prevCtx.fillRect(0, 0, previewCanvas.width, previewCanvas.height);
+
+            // Pre-warm first slot video frame before recording begins so frame 0 is never black
+            const firstVideoId = state.slotAssignments[0];
+            const firstVideoObj = state.videos.find(v => v.id === firstVideoId);
+            if (firstVideoObj) {
+                state.activeVideoId = firstVideoId;
+                state.activeSlotIdx = 0;
+                activeStageVideo.src = firstVideoObj.url;
+                await new Promise((resolve) => {
+                    if (activeStageVideo.readyState >= 2 && activeStageVideo.videoWidth > 0) return resolve();
+                    const done = () => {
+                        activeStageVideo.removeEventListener('loadeddata', done);
+                        resolve();
+                    };
+                    activeStageVideo.addEventListener('loadeddata', done);
+                    setTimeout(done, 800);
+                });
+                if (activeStageVideo.readyState >= 2 && activeStageVideo.videoWidth > 0) {
+                    const cw = previewCanvas.width, ch = previewCanvas.height;
+                    const vRatio = activeStageVideo.videoWidth / activeStageVideo.videoHeight;
+                    const cRatio = cw / ch;
+                    let drawW = cw, drawH = ch;
+                    if (vRatio > cRatio) drawH = cw / vRatio;
+                    else drawW = ch * vRatio;
+                    lastFrameCtx.drawImage(activeStageVideo, (cw - drawW) / 2, (ch - drawH) / 2, drawW, drawH);
+                    prevCtx.drawImage(lastFrameCanvas, 0, 0, cw, ch);
+                    state.hasValidCachedFrame = true;
+                }
+            }
 
             const videoStream = previewCanvas.captureStream(30);
             const combinedTracks = [...videoStream.getVideoTracks()];
