@@ -1,1755 +1,1408 @@
 <!DOCTYPE html>
 <html lang="th" class="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Rhythm Video & Audio Sync Studio v7.5 (Mobile)</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        body { font-family: 'Kanit', sans-serif; background: #09090b; color: #f4f4f5; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
-        input[type="range"] { -webkit-appearance: none; background: transparent; }
-        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; height: 18px; width: 18px; border-radius: 50%; background: #ec4899; cursor: pointer; margin-top: -6px; box-shadow: 0 0 10px rgba(236,72,153,.6); }
-        input[type="range"]::-webkit-slider-runnable-track { width: 100%; height: 6px; cursor: pointer; background: #27272a; border-radius: 3px; }
-        input[type="color"] { -webkit-appearance: none; border: none; padding: 0; background: transparent; }
-        input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
-        input[type="color"]::-webkit-color-swatch { border: 2px solid #3f3f46; border-radius: 8px; }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Audio Beat & Percussion Tuner Sandbox</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Custom Scrollbar & Range Sliders for Dark Mode */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 5px;
+      border-radius: 999px;
+      background: #334155;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 15px;
+      width: 15px;
+      border-radius: 50%;
+      background: #f8fafc;
+      margin-top: -5px;
+      box-shadow: 0 0 6px rgba(0,0,0,0.6);
+      transition: transform 0.1s;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+    .slider-sky::-webkit-slider-thumb { background: #38bdf8; }
+    .slider-yellow::-webkit-slider-thumb { background: #facc15; }
+    .slider-green::-webkit-slider-thumb { background: #4ade80; }
+    .slider-pink::-webkit-slider-thumb { background: #f472b6; }
+    .slider-indigo::-webkit-slider-thumb { background: #818cf8; }
+
+    canvas { touch-action: none; }
+  </style>
 </head>
-<body class="flex flex-col h-[100dvh] overflow-hidden select-none">
+<body class="bg-slate-950 text-slate-200 font-sans antialiased min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
 
-    <!-- Header -->
-    <header class="flex items-center justify-between px-3 py-2 bg-zinc-900/95 border-b border-zinc-800 shrink-0 z-20">
-        <div class="flex items-center gap-2">
-            <span class="text-xl">🎵</span>
-            <div>
-                <h1 class="text-sm font-bold bg-gradient-to-r from-pink-500 to-violet-500 bg-clip-text text-transparent leading-tight">Rhythm Sync v7.5</h1>
-                <span class="text-[10px] text-zinc-400 block" id="statusBadge">พร้อมใช้งาน (Low RAM)</span>
-            </div>
+  <!-- Top Header -->
+  <header class="bg-slate-900/90 backdrop-blur border-b border-slate-800 px-4 py-3 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center font-bold text-white shadow-lg shadow-indigo-500/20">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/></svg>
         </div>
-        <div class="flex items-center gap-1.5">
-            <div class="relative overflow-hidden px-2.5 py-1.5 bg-zinc-800 active:scale-95 transition rounded-lg text-xs font-medium flex items-center gap-1 border border-zinc-700">
-                <span>📂</span> เพลง
-                <input type="file" id="audioUploadHeader" onchange="handleAudioFileSelect(this)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
-            </div>
-            <button onclick="toggleModal(true)" class="p-1.5 bg-zinc-800 active:scale-95 transition rounded-lg text-xs border border-zinc-700">💾</button>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">Audio Beat & Percussion Tuner</h1>
+          <p class="text-[11px] text-slate-400 hidden sm:block">1024-pt FFT 4-Band Transient Analyzer & Greedy NMS Sandbox</p>
         </div>
-    </header>
+      </div>
 
-    <!-- Video Stage -->
-    <section class="relative w-full bg-black flex items-center justify-center shrink-0 border-b border-zinc-800 overflow-hidden" style="height: 32dvh;">
-        <div class="relative w-full h-full flex items-center justify-center overflow-hidden pointer-events-none">
-            <video id="activeStageVideo" playsinline webkit-playsinline muted preload="auto" class="w-full h-full object-contain opacity-0"></video>
-            <canvas id="previewCanvas" class="hidden w-full h-full object-contain z-20"></canvas>
-        </div>
-        <div id="noClipMessage" class="absolute inset-0 flex items-center justify-center pointer-events-none hidden px-4 text-center">
-            <span class="text-xs text-zinc-400">ช่องที่ 1 (ยังไม่ได้ใส่คลิปวิดีโอ)</span>
-        </div>
-        <div id="glowFrameOverlay" class="absolute inset-0 opacity-0 pointer-events-none z-10"></div>
-        <div id="flashOverlay" class="absolute inset-0 bg-white opacity-0 pointer-events-none transition-opacity duration-75 z-10"></div>
+      <div class="flex items-center gap-2">
+        <label class="cursor-pointer bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white text-xs sm:text-sm font-medium px-3.5 py-2 rounded-lg transition shadow-md shadow-indigo-600/20 flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          <span>อัปโหลดเพลง / วิดีโอ</span>
+          <input type="file" id="audioFileInput" accept="audio/*,video/mp4,video/quicktime,video/webm" class="hidden" />
+        </label>
 
-        <!-- Heart Beat Rhythm Progress Bar (Bottom of Video Preview) -->
-        <canvas id="stageHeartBarCanvas" class="absolute bottom-0 inset-x-0 w-full h-9 pointer-events-none z-20"></canvas>
-
-        <div id="recordingBanner" class="hidden absolute top-2 left-1/2 -translate-x-1/2 px-3 py-1 bg-red-600/90 backdrop-blur-md rounded-full text-[11px] font-bold text-white flex items-center gap-2 z-30 shadow-lg">
-            <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
-            <span id="recordingText">กำลัง Render วิดีโอ... 0%</span>
-            <button onclick="stopExportEarly()" class="ml-1 px-2 py-0.5 bg-black/40 rounded text-[10px]">หยุด</button>
-        </div>
-
-        <div id="emptyStage" class="absolute inset-0 flex flex-col items-center justify-center p-4 text-center bg-zinc-950/90 backdrop-blur-sm z-30 gap-2.5">
-            <p class="text-xs text-zinc-300">เลือกไฟล์เพลง (MP3, M4A, WAV) หรือเลือกคลิปวิดีโอเพื่อดึงเสียง</p>
-            <div class="flex flex-wrap items-center justify-center gap-2">
-                <div class="relative overflow-hidden px-4 py-2.5 bg-gradient-to-r from-pink-600 to-purple-600 rounded-full text-xs font-semibold shadow-lg shadow-pink-600/30 active:scale-95 transition">
-                    📂 เลือกไฟล์เสียง / เพลง
-                    <input type="file" onchange="handleAudioFileSelect(this)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
-                </div>
-                <div class="relative overflow-hidden px-3.5 py-2.5 bg-zinc-800 border border-zinc-700 rounded-full text-xs font-medium text-zinc-200 active:scale-95 transition">
-                    🎬 ใช้เสียงจากวิดีโอ
-                    <input type="file" accept="video/*" onchange="handleAudioFileSelect(this)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
-                </div>
-            </div>
-        </div>
-
-        <div class="absolute top-2 left-2 px-2 py-0.5 bg-black/60 backdrop-blur-md rounded-md text-[11px] font-mono text-zinc-300 border border-white/10 z-10">
-            <span id="currentTimeDisplay">00:00.0</span> / <span id="durationDisplay">00:00.0</span>
-        </div>
-        <div class="absolute top-2 right-2 px-2 py-0.5 bg-pink-500/20 backdrop-blur-md rounded-md text-[11px] font-semibold text-pink-400 border border-pink-500/30 z-10 flex items-center gap-1.5">
-            <span>ช่องที่: <span id="currentSlotDisplay">-</span></span>
-            <span id="stretchRatioBadge" class="hidden px-1 py-0.2 bg-emerald-500/25 text-emerald-300 rounded text-[9px] font-mono">1.0x</span>
-        </div>
-    </section>
-
-    <!-- Waveform -->
-    <section class="relative w-full bg-zinc-900 border-b border-zinc-800 shrink-0" style="height: 15dvh;">
-        <canvas id="waveformCanvas" class="w-full h-full block touch-pan-x"></canvas>
-        <div class="absolute top-0 bottom-0 left-1/2 w-0.5 bg-pink-500 shadow-[0_0_8px_#ec4899] pointer-events-none z-10"></div>
-        <div class="absolute bottom-1 right-2 text-[10px] text-zinc-500 pointer-events-none">ปัดซ้าย/ขวาเพื่อเลื่อน • กดลบหมุดได้</div>
-    </section>
-
-    <!-- Action Bar -->
-    <section class="grid grid-cols-6 gap-1.5 p-2 bg-zinc-900/90 border-b border-zinc-800 shrink-0">
-        <button onclick="togglePlay()" class="col-span-1 flex flex-col items-center justify-center py-2 bg-emerald-600 active:scale-95 rounded-xl text-white shadow-md transition">
-            <span id="playIcon" class="text-base leading-none">▶</span>
-            <span class="text-[10px] mt-0.5 font-medium">เล่น</span>
+        <button id="copyConfigBtn" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs sm:text-sm font-medium px-3.5 py-2 rounded-lg transition flex items-center gap-1.5">
+          <span>📋 คัดลอก Config JSON</span>
         </button>
-        <button onclick="addPinAtCurrentTime()" class="col-span-2 flex flex-col items-center justify-center py-2 bg-gradient-to-r from-pink-600 to-rose-600 active:scale-95 rounded-xl text-white shadow-md transition">
-            <span class="text-sm leading-none font-bold">+ 📍 ปักหมุด</span>
-            <span class="text-[9px] mt-0.5 opacity-90">บันทึกจังหวะ</span>
-        </button>
-        <button onclick="deleteNearestPin()" class="col-span-1 flex flex-col items-center justify-center py-2 bg-zinc-800 active:bg-rose-950 active:scale-95 rounded-xl text-rose-400 border border-zinc-700 transition">
-            <span class="text-sm leading-none font-bold">- 📍</span>
-            <span class="text-[9px] mt-0.5 font-medium">ลบหมุด</span>
-        </button>
-        <button onclick="assignSelectedVideoToSlot()" class="col-span-1 flex flex-col items-center justify-center py-2 bg-violet-600 active:scale-95 rounded-xl text-white shadow-md transition">
-            <span class="text-base leading-none">🎬</span>
-            <span class="text-[9px] mt-0.5 font-medium">ใส่คลิป</span>
-        </button>
-        <button onclick="removeVideoFromSlot()" class="col-span-1 flex flex-col items-center justify-center py-2 bg-zinc-800 active:bg-red-900/60 active:scale-95 rounded-xl text-zinc-400 border border-zinc-700 transition">
-            <span class="text-base leading-none">✕</span>
-            <span class="text-[9px] mt-0.5 font-medium">ลบคลิป</span>
-        </button>
-    </section>
+      </div>
+    </div>
+  </header>
 
-    <!-- Tabs -->
-    <nav class="flex bg-zinc-950 border-b border-zinc-800 shrink-0">
-        <button onclick="switchTab('gallery')" id="tab-gallery" class="flex-1 py-2 text-xs font-semibold text-pink-500 border-b-2 border-pink-500 transition">🎞 คลังวิดีโอ (<span id="clipCount">0</span>)</button>
-        <button onclick="switchTab('beat')" id="tab-beat" class="flex-1 py-2 text-xs font-medium text-zinc-400 border-b-2 border-transparent transition">🥁 จังหวะ & สปีด</button>
-        <button onclick="switchTab('fx')" id="tab-fx" class="flex-1 py-2 text-xs font-medium text-zinc-400 border-b-2 border-transparent transition">✨ เอฟเฟกต์รอยต่อ</button>
-    </nav>
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-4 flex flex-col gap-4">
 
-    <!-- Tab Panels -->
-    <main class="flex-1 overflow-y-auto p-3 bg-zinc-950">
-        <!-- TAB 1: Gallery -->
-        <div id="panel-gallery" class="space-y-3">
-            <div class="bg-zinc-900/95 p-2.5 rounded-xl border border-violet-500/30 space-y-2">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold text-violet-400">🪄 Fill Auto (เติมคลิปสลับฉาก)</span>
-                    <button onclick="clearAllSlotAssignments()" class="px-2 py-0.5 bg-zinc-800 text-zinc-400 hover:text-rose-400 rounded text-[10px] border border-zinc-700">ล้างคลิปทุกช่อง</button>
-                </div>
-                <div class="flex items-center gap-1.5">
-                    <select id="autoFillMode" class="flex-1 bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1.5 text-[11px] text-zinc-200 outline-none">
-                        <option value="round_robin">🔄 สลับฉากเรียงตามลำดับ (1 → 2 → 3...)</option>
-                        <option value="random_no_repeat">🎲 สุ่มสลับฉาก (ไม่ซ้ำคลิปติดกัน)</option>
-                        <option value="selected_only">🎯 เติมเฉพาะคลิปที่เลือกอยู่ทุกช่อง</option>
-                    </select>
-                    <button onclick="autoFillSlots()" class="px-3 py-1.5 bg-gradient-to-r from-violet-600 to-pink-600 active:scale-95 rounded-lg text-xs font-bold text-white shrink-0">⚡ Fill Auto</button>
-                </div>
-                <div class="flex flex-col gap-1.5 pt-0.5">
-                    <label class="flex items-center gap-1.5 text-[10px] text-zinc-400 cursor-pointer">
-                        <input type="checkbox" id="autoFillEmptyOnly" checked class="accent-pink-500 rounded">
-                        <span>เติมเฉพาะช่องที่ยังว่าง</span>
-                    </label>
-                    <label class="flex items-center gap-1.5 text-[10px] text-emerald-400 font-medium cursor-pointer bg-emerald-950/30 border border-emerald-500/30 rounded-lg px-2 py-1.5">
-                        <input type="checkbox" id="fitClipToSlotToggle" checked onchange="state.activeSlotIdx=-1;renderPreviewFrame();" class="accent-emerald-500 rounded">
-                        <span>⏱️ ยืด/ย่อความเร็ววิดีโอให้จบพอดีช่อง (ถ้าห่างเกิน 2 วิ ให้วนซ้ำทุก 2 วิ)</span>
-                    </label>
-                </div>
-            </div>
-
-            <div class="flex items-center justify-between pt-0.5">
-                <p class="text-[11px] text-zinc-400">เพิ่มหลายคลิปเพื่อใช้สลับฉาก หรือแตะเลือกใส่ทีละช่อง</p>
-                <div class="flex items-center gap-1.5">
-                    <button onclick="clearVideoGallery()" class="px-2.5 py-1.5 bg-zinc-800 text-zinc-400 hover:text-rose-400 border border-zinc-700 rounded-lg text-xs font-medium active:scale-95 transition">ล้างคลัง</button>
-                    <div class="relative overflow-hidden px-3 py-1.5 bg-pink-600/20 text-pink-400 border border-pink-500/40 rounded-lg text-xs font-medium active:scale-95 transition">
-                        + เพิ่มคลิป
-                        <input type="file" id="videoUpload" accept="video/*" multiple class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
-                    </div>
-                </div>
-            </div>
-            <div id="galleryGrid" class="grid grid-cols-3 gap-2"></div>
-        </div>
-
-        <!-- TAB 2: Beat & Smart FFT Separator -->
-        <div id="panel-beat" class="hidden space-y-4">
-            <div class="bg-gradient-to-br from-zinc-900 to-zinc-900/80 p-3 rounded-xl border border-pink-500/30 space-y-3">
-                <div class="flex items-center justify-between">
-                    <label class="text-xs font-bold text-pink-400">🧠 Smart Beat FFT (กลอง + เสียงร้องสั้น)</label>
-                    <button onclick="clearAllPins()" class="px-2 py-1 bg-zinc-800 text-rose-400 border border-zinc-700 rounded-md text-[10px] active:scale-95">ล้างหมุดทั้งหมด</button>
-                </div>
-
-                <div class="grid grid-cols-3 gap-1.5">
-                    <button type="button" onclick="setDrumTargetMode('all')" class="drum-mode-btn py-2 px-1 rounded-lg text-[10px] font-bold bg-pink-600 text-white border border-pink-400/40" data-mode="all">🥁 ครบทุกเสียง</button>
-                    <button type="button" onclick="setDrumTargetMode('drums')" class="drum-mode-btn py-2 px-1 rounded-lg text-[10px] font-bold bg-zinc-900 text-zinc-300 border border-zinc-700" data-mode="drums">💥 กลองล้วน (K+S+C)</button>
-                    <button type="button" onclick="setDrumTargetMode('vocal')" class="drum-mode-btn py-2 px-1 rounded-lg text-[10px] font-bold bg-zinc-900 text-zinc-300 border border-zinc-700" data-mode="vocal">🎤 ร้องสั้น (V)</button>
-                    <button type="button" onclick="setDrumTargetMode('kick')" class="drum-mode-btn py-2 px-1 rounded-lg text-[10px] font-bold bg-zinc-900 text-zinc-300 border border-zinc-700" data-mode="kick">🔊 Kick ล้วน (K)</button>
-                    <button type="button" onclick="setDrumTargetMode('snare')" class="drum-mode-btn py-2 px-1 rounded-lg text-[10px] font-bold bg-zinc-900 text-zinc-300 border border-zinc-700" data-mode="snare">🪘 Snare ล้วน (S)</button>
-                    <button type="button" onclick="setDrumTargetMode('clap')" class="drum-mode-btn py-2 px-1 rounded-lg text-[10px] font-bold bg-zinc-900 text-zinc-300 border border-zinc-700" data-mode="clap">👏 ปรบมือล้วน (C)</button>
-                </div>
-
-                <div class="grid grid-cols-2 gap-2.5 bg-zinc-950/60 p-2.5 rounded-lg border border-zinc-800/80">
-                    <div>
-                        <div class="flex justify-between text-[10px] text-sky-300 mb-1">
-                            <span>🔊 Kick (K)</span>
-                            <span id="kickSensDisplay" class="font-bold">50%</span>
-                        </div>
-                        <input type="range" id="kickSensitivity" min="0" max="100" value="50" oninput="document.getElementById('kickSensDisplay').innerText=this.value+'%'">
-                    </div>
-                    <div>
-                        <div class="flex justify-between text-[10px] text-amber-300 mb-1">
-                            <span>🪘 Snare (S)</span>
-                            <span id="snareSensDisplay" class="font-bold">50%</span>
-                        </div>
-                        <input type="range" id="snareSensitivity" min="0" max="100" value="50" oninput="document.getElementById('snareSensDisplay').innerText=this.value+'%'">
-                    </div>
-                    <div>
-                        <div class="flex justify-between text-[10px] text-emerald-300 mb-1">
-                            <span>👏 ปรบมือ (C)</span>
-                            <span id="clapSensDisplay" class="font-bold">50%</span>
-                        </div>
-                        <input type="range" id="clapSensitivity" min="0" max="100" value="50" oninput="document.getElementById('clapSensDisplay').innerText=this.value+'%'">
-                    </div>
-                    <div>
-                        <div class="flex justify-between text-[10px] text-fuchsia-300 mb-1">
-                            <span>🎤 ร้องสั้น/คำ (V)</span>
-                            <span id="vocalSensDisplay" class="font-bold">45%</span>
-                        </div>
-                        <input type="range" id="vocalSensitivity" min="0" max="100" value="45" oninput="document.getElementById('vocalSensDisplay').innerText=this.value+'%'">
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-2 gap-2 bg-zinc-950/40 p-2 rounded-lg border border-zinc-800/60 text-[10px] text-zinc-300">
-                    <label class="flex items-center gap-1.5 cursor-pointer">
-                        <input type="checkbox" id="filterSubBassToggle" checked class="accent-sky-500 rounded">
-                        <span>กัน Sub Bass ลากยาว</span>
-                    </label>
-                    <label class="flex items-center gap-1.5 cursor-pointer">
-                        <input type="checkbox" id="filterFastRapToggle" checked class="accent-fuchsia-500 rounded">
-                        <span>กันแร็ป/พูดรัวเร็ว</span>
-                    </label>
-                </div>
-
-                <div>
-                    <div class="flex justify-between text-[11px] text-zinc-300 mb-1">
-                        <span>ระยะห่างขั้นต่ำระหว่างหมุด (ตัวแรงกว่าชนะ)</span>
-                        <span id="minGapDisplay" class="text-pink-400 font-bold">0.40 วิ</span>
-                    </div>
-                    <input type="range" id="drumMinGap" min="0.15" max="1.50" step="0.05" value="0.40" oninput="document.getElementById('minGapDisplay').innerText=parseFloat(this.value).toFixed(2)+' วิ'">
-                </div>
-
-                <button onclick="runAutoBeatDrum()" class="w-full py-2.5 bg-gradient-to-r from-pink-600 to-violet-600 active:scale-95 rounded-xl text-xs font-bold text-white shadow-md">
-                    ✨ วิเคราะห์ FFT ปักหมุดอัตโนมัติ (ตัวเด่นสุดชนะ)
-                </button>
-            </div>
-
-            <div class="bg-zinc-900 p-3 rounded-xl border border-zinc-800">
-                <label class="text-xs font-semibold text-zinc-300 block mb-2">ความเร็วเพลง</label>
-                <div class="grid grid-cols-4 gap-1.5">
-                    <button onclick="setSpeed(1.0)" class="speed-btn py-2 rounded-lg text-xs font-semibold bg-pink-600 text-white" data-speed="1">1.0x</button>
-                    <button onclick="setSpeed(0.75)" class="speed-btn py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300" data-speed="0.75">0.75x</button>
-                    <button onclick="setSpeed(0.5)" class="speed-btn py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300" data-speed="0.5">0.5x</button>
-                    <button onclick="setSpeed(0.25)" class="speed-btn py-2 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300" data-speed="0.25">0.25x</button>
-                </div>
-            </div>
-
-            <div class="bg-zinc-900 p-3 rounded-xl border border-zinc-800 space-y-3">
-                <div class="flex items-center justify-between">
-                    <label class="text-xs font-semibold text-zinc-300">BPM</label>
-                    <div class="flex items-center gap-2">
-                        <button onclick="adjustBPM(-1)" class="w-8 h-8 rounded-lg bg-zinc-800 font-bold">-</button>
-                        <input type="number" id="bpmInput" value="120" min="40" max="260" class="w-16 text-center bg-zinc-950 border border-zinc-700 rounded-lg py-1 text-sm font-bold text-pink-400">
-                        <button onclick="adjustBPM(1)" class="w-8 h-8 rounded-lg bg-zinc-800 font-bold">+</button>
-                    </div>
-                </div>
-                <div class="grid grid-cols-4 gap-1.5">
-                    <button onclick="setGrid(1)" class="grid-btn py-1.5 rounded-lg text-xs font-semibold bg-pink-600 text-white" data-grid="1">1:1</button>
-                    <button onclick="setGrid(2)" class="grid-btn py-1.5 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300" data-grid="2">1:2</button>
-                    <button onclick="setGrid(3)" class="grid-btn py-1.5 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300" data-grid="3">1:3</button>
-                    <button onclick="setGrid(4)" class="grid-btn py-1.5 rounded-lg text-xs font-semibold bg-zinc-800 text-zinc-300" data-grid="4">1:4</button>
-                </div>
-            </div>
-
-            <div class="bg-zinc-900 p-3 rounded-xl border border-zinc-800 flex items-center justify-between">
-                <span class="text-xs text-zinc-400">เลื่อนทีละช่อง:</span>
-                <div class="flex gap-2">
-                    <button onclick="jumpSlot(-1)" class="px-4 py-2 bg-zinc-800 rounded-lg text-xs font-semibold">◀ ก่อนหน้า</button>
-                    <button onclick="jumpSlot(1)" class="px-4 py-2 bg-zinc-800 rounded-lg text-xs font-semibold">ถัดไป ▶</button>
-                </div>
-            </div>
-        </div>
-
-        <!-- TAB 3: Effects -->
-        <div id="panel-fx" class="hidden space-y-3">
-            <!-- Heart Beat Rhythm Progress Bar Toggle -->
-            <div class="bg-zinc-900 p-3 rounded-xl border border-rose-500/30 flex items-center justify-between">
-                <div>
-                    <span class="text-xs font-bold text-rose-400 block">💖 แถบจังหวะรูปหัวใจ (Heart Rhythm Bar)</span>
-                    <span class="text-[10px] text-zinc-400">หัวใจวิ่งผ่านเส้น Guideline ตรงจังหวะ (พรีวิว & Render)</span>
-                </div>
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="heartBeatBarToggle" checked onchange="renderPreviewFrame()" class="sr-only peer">
-                    <div class="w-10 h-5 bg-zinc-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-rose-600"></div>
-                </label>
-            </div>
-
-            <div class="bg-zinc-900 p-3 rounded-xl border border-zinc-800 space-y-3">
-                <div>
-                    <label class="text-xs font-semibold text-zinc-300 block mb-1.5">สไตล์รอยต่อหลัก</label>
-                    <select id="transitionStyle" onchange="renderPreviewFrame()" class="w-full bg-zinc-950 border border-zinc-700 rounded-lg p-2.5 text-xs text-white outline-none">
-                        <option value="zoomOut">Zoom Out (พุ่งเข้าแล้วถอยรับจังหวะ)</option>
-                        <option value="zoomIn">Zoom In (ซูมเจาะเข้าตามเวลา)</option>
-                        <option value="beatBounce">Beat Bounce (เด้งกระแทก 1 ที)</option>
-                        <option value="bassShake">Bass Shake (สั่นกระแทกตามเบส)</option>
-                        <option value="whiteFlash">White Flash (แฟลชขาววาบ + ซูม)</option>
-                        <option value="tiltZoom">Tilt & Zoom (เอียงหมุนรับจังหวะ)</option>
-                        <option value="whipZoom">Whip Zoom (ซูมทะลุเข้าอย่างไว)</option>
-                        <option value="slowCreep">Slow Creep (ซูมเข้าช้าๆ ตลอดช่อง)</option>
-                    </select>
-                </div>
-                <div>
-                    <div class="flex justify-between text-xs mb-1">
-                        <span class="text-zinc-400">Zoom (%)</span>
-                        <span id="zoomValDisplay" class="font-bold text-pink-400">120%</span>
-                    </div>
-                    <input type="range" id="zoomPercent" min="100" max="200" value="120" oninput="document.getElementById('zoomValDisplay').innerText=this.value+'%';renderPreviewFrame();">
-                </div>
-                <div class="grid grid-cols-2 gap-3 pt-1">
-                    <div>
-                        <label class="text-[11px] text-zinc-400 block mb-1">เวลา Zoom (วิ)</label>
-                        <input type="number" id="zoomDuration" value="0.4" step="0.05" min="0.1" max="2.0" class="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-white">
-                    </div>
-                    <div>
-                        <label class="text-[11px] text-zinc-400 block mb-1">Fade รอยต่อ (วิ)</label>
-                        <input type="number" id="fadeDuration" value="0.25" step="0.05" min="0" max="1.5" class="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-white">
-                    </div>
-                </div>
-            </div>
-
-            <div class="bg-zinc-900 p-3 rounded-xl border border-pink-500/30 space-y-3">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <span class="text-xs font-bold text-pink-400 block">✨ แสงขอบฟุ้งนุ่มๆ (Soft Edge Glow)</span>
-                        <span class="text-[10px] text-zinc-400">เปิดใช้ร่วมกับทุกเอฟเฟกต์ได้</span>
-                    </div>
-                    <label class="relative inline-flex items-center cursor-pointer">
-                        <input type="checkbox" id="glowFrameToggle" checked onchange="renderPreviewFrame()" class="sr-only peer">
-                        <div class="w-10 h-5 bg-zinc-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-pink-600"></div>
-                    </label>
-                </div>
-
-                <div class="flex items-center justify-between">
-                    <div class="flex items-center gap-1.5">
-                        <button type="button" onclick="setGlowColor('#ec4899')" class="w-6 h-6 rounded-full bg-[#ec4899] border border-white/30"></button>
-                        <button type="button" onclick="setGlowColor('#a855f7')" class="w-6 h-6 rounded-full bg-[#a855f7] border border-white/30"></button>
-                        <button type="button" onclick="setGlowColor('#38bdf8')" class="w-6 h-6 rounded-full bg-[#38bdf8] border border-white/30"></button>
-                        <button type="button" onclick="setGlowColor('#10b981')" class="w-6 h-6 rounded-full bg-[#10b981] border border-white/30"></button>
-                        <button type="button" onclick="setGlowColor('#f59e0b')" class="w-6 h-6 rounded-full bg-[#f59e0b] border border-white/30"></button>
-                        <button type="button" onclick="setGlowColor('#ef4444')" class="w-6 h-6 rounded-full bg-[#ef4444] border border-white/30"></button>
-                        <button type="button" onclick="setGlowColor('#ffffff')" class="w-6 h-6 rounded-full bg-[#ffffff] border border-white/30"></button>
-                    </div>
-                    <input type="color" id="glowFrameColor" value="#ec4899" oninput="setGlowColor(this.value)" class="w-7 h-7 cursor-pointer">
-                </div>
-
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <div class="flex justify-between text-[11px] mb-1">
-                            <span class="text-zinc-400">ความสว่าง</span>
-                            <span id="glowIntensityDisplay" class="font-bold text-pink-400">85%</span>
-                        </div>
-                        <input type="range" id="glowIntensity" min="10" max="100" value="85" oninput="document.getElementById('glowIntensityDisplay').innerText=this.value+'%';renderPreviewFrame();">
-                    </div>
-                    <div>
-                        <div class="flex justify-between text-[11px] mb-1">
-                            <span class="text-zinc-400">ความฟุ้ง</span>
-                            <span id="glowSpreadDisplay" class="font-bold text-pink-400">32px</span>
-                        </div>
-                        <input type="range" id="glowSpread" min="10" max="70" value="32" oninput="document.getElementById('glowSpreadDisplay').innerText=this.value+'px';renderPreviewFrame();">
-                    </div>
-                </div>
-            </div>
-        </div>
-    </main>
-
-    <!-- Project Modal -->
-    <div id="projectModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center">
-        <div class="bg-zinc-900 w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-zinc-800 p-4 space-y-3 max-h-[85dvh] overflow-y-auto">
-            <div class="flex items-center justify-between border-b border-zinc-800 pb-2">
-                <h3 class="text-sm font-bold text-white">โปรเจกต์ & ส่งออกวิดีโอ</h3>
-                <button onclick="toggleModal(false)" class="text-zinc-400 hover:text-white p-1">✕</button>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-                <button onclick="saveProjectJSON()" class="p-3 bg-zinc-800 rounded-xl text-xs font-medium flex flex-col items-center gap-1 border border-zinc-700"><span class="text-lg">💾</span>เซฟโปรเจกต์ (.json)</button>
-                <div class="relative overflow-hidden p-3 bg-zinc-800 rounded-xl text-xs font-medium flex flex-col items-center gap-1 border border-zinc-700">
-                    <span class="text-lg">📂</span>โหลดโปรเจกต์ (.json)
-                    <input type="file" id="loadJsonInput" accept=".json" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
-                </div>
-            </div>
-            <div class="space-y-2 pt-2 border-t border-zinc-800">
-                <div class="flex items-center justify-between gap-2">
-                    <label class="text-[11px] text-zinc-400">สัดส่วนวิดีโอ:</label>
-                    <select id="exportAspectSelect" onchange="updateExportCanvasSize()" class="bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1 text-xs text-zinc-200 outline-none">
-                        <option value="16:9">16:9 แนวนอน (720×405)</option>
-                        <option value="9:16">9:16 แนวตั้ง TikTok/Reels (405×720)</option>
-                        <option value="1:1">1:1 จัตุรัส (540×540)</option>
-                    </select>
-                </div>
-                <button onclick="exportVideoWebM()" class="w-full py-3 bg-gradient-to-r from-pink-600 to-purple-600 rounded-xl text-xs font-bold text-white shadow-lg">⏺ Render วิดีโอพร้อมเสียงเพลง (ประหยัด RAM)</button>
-                <button onclick="exportStandaloneHTML()" class="w-full py-2.5 bg-zinc-800 rounded-xl text-xs font-medium text-zinc-300 border border-zinc-700">⬇ ส่งออกไฟล์ HTML</button>
-            </div>
-            <div id="renderedResultBox" class="hidden pt-3 border-t border-zinc-800 space-y-2">
-                <p class="text-xs font-semibold text-emerald-400">✅ Render วิดีโอเสร็จสมบูรณ์!</p>
-                <video id="renderedPreviewPlayer" controls playsinline class="w-full max-h-44 bg-black rounded-lg border border-zinc-700"></video>
-                <a id="renderedDownloadLink" href="#" download="rhythm-sync.webm" class="block w-full py-2.5 bg-emerald-600 text-center rounded-xl text-xs font-bold text-white">⬇️ กดเพื่อบันทึกไฟล์วิดีโอ</a>
-            </div>
-        </div>
+    <!-- Status / File Info Banner -->
+    <div id="statusBanner" class="bg-slate-900 border border-slate-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-2">
+        <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+        <span id="fileNameDisplay" class="font-medium text-slate-300">ยังไม่ได้เลือกไฟล์ (อัปโหลด MP3, WAV, M4A หรือ MP4 เพื่อเริ่มวิเคราะห์)</span>
+      </div>
+      <div class="flex items-center gap-3 text-slate-400">
+        <span id="sampleRateDisplay">Sample Rate: -- Hz</span>
+        <span id="durationDisplay">Duration: 00:00.00</span>
+      </div>
     </div>
 
-    <div id="toast" class="fixed top-14 left-1/2 -translate-x-1/2 bg-zinc-800 text-white px-4 py-2 rounded-full text-xs font-medium shadow-xl border border-zinc-700 opacity-0 pointer-events-none transition-opacity duration-200 z-50 whitespace-nowrap">แจ้งเตือน</div>
-    <audio id="audioPlayer" preload="auto" playsinline style="position:fixed;bottom:0;left:0;width:1px;height:1px;opacity:.01;pointer-events:none;"></audio>
+    <!-- Waveform & Transport Section -->
+    <section class="bg-slate-900 border border-slate-800 rounded-xl p-3 sm:p-4 flex flex-col gap-3 shadow-xl">
+      <!-- Transport & Controls Toolbar -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800/80">
+        <!-- Left: Play/Pause & Time -->
+        <div class="flex items-center gap-2">
+          <button id="playPauseBtn" disabled class="disabled:opacity-40 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-4 py-1.5 rounded-lg text-sm flex items-center gap-1.5 transition">
+            <span id="playIcon">▶ เล่น</span>
+          </button>
+          <button id="stopBtn" disabled class="disabled:opacity-40 bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1.5 rounded-lg text-sm transition" title="กลับไปจุดเริ่มต้น">
+            ⏹
+          </button>
+          <div class="font-mono text-sm bg-slate-950 border border-slate-800 px-2.5 py-1 rounded text-cyan-400">
+            <span id="currentTimeText">00:00.00</span> <span class="text-slate-600">/</span> <span id="totalTimeText" class="text-slate-400">00:00.00</span>
+          </div>
+        </div>
 
-    <script>
-        const $ = id => document.getElementById(id);
-        const state = {
-            audioLoaded: false, audioObjectUrl: '', useWebAudioPlayback: false, audioBuffer: null, audioCtx: null, audioStreamDest: null,
-            mediaElemSourceNode: null, webAudioSource: null, webAudioStartTime: 0, webAudioOffset: 0,
-            peaks: [], duration: 0, isPlaying: false, bpm: 120, gridRatio: 1, speed: 1.0, drumTargetMode: 'all',
-            pins: [0], pinLabels: {}, videos: [], selectedVideoId: null, slotAssignments: {},
-            activeSlotIdx: -1, activeVideoId: null, activeSubCycleIdx: -1,
-            pendingSeekTime: null, lastSeekAt: 0, lastRecoverAt: 0,
-            isDraggingWaveform: false, dragStartX: 0, dragStartTime: 0, longPressTimer: null,
-            isRecordingExport: false, activeRecorder: null, lastRenderedUrl: '', hasValidCachedFrame: false
-        };
+        <!-- Center: Speed & Click -->
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Playback Speed -->
+          <div class="flex items-center bg-slate-950 border border-slate-800 rounded-lg p-0.5 text-xs">
+            <button data-speed="1" class="speed-btn bg-indigo-600 text-white px-2 py-1 rounded-md font-medium transition">1.0x</button>
+            <button data-speed="0.75" class="speed-btn text-slate-400 hover:text-white px-2 py-1 rounded-md font-medium transition">0.75x</button>
+            <button data-speed="0.5" class="speed-btn text-slate-400 hover:text-white px-2 py-1 rounded-md font-medium transition">0.5x</button>
+          </div>
 
-        const audioPlayer = $('audioPlayer'), activeStageVideo = $('activeStageVideo'), noClipMessage = $('noClipMessage');
-        const waveformCanvas = $('waveformCanvas'), waveCtx = waveformCanvas.getContext('2d');
-        const stageHeartBarCanvas = $('stageHeartBarCanvas'), stageHeartCtx = stageHeartBarCanvas.getContext('2d');
-        const previewCanvas = $('previewCanvas'), prevCtx = previewCanvas.getContext('2d', { alpha: false });
-        const lastFrameCanvas = Object.assign(document.createElement('canvas'), { width: 720, height: 405 });
-        const lastFrameCtx = lastFrameCanvas.getContext('2d', { alpha: false });
+          <!-- Metronome Click Toggle -->
+          <button id="clickToggleBtn" class="bg-amber-500/20 border border-amber-500/50 text-amber-300 hover:bg-amber-500/30 px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1.5 transition">
+            <span>🔔 เสียงคลิกเช็กจังหวะ: <strong id="clickStatusText">เปิด</strong></span>
+          </button>
+        </div>
 
-        function updateExportCanvasSize() {
-            const ratio = $('exportAspectSelect')?.value || '16:9';
-            let w = 720, h = 405;
-            if (ratio === '9:16') { w = 405; h = 720; }
-            else if (ratio === '1:1') { w = 540; h = 540; }
-            previewCanvas.width = lastFrameCanvas.width = w;
-            previewCanvas.height = lastFrameCanvas.height = h;
-            state.hasValidCachedFrame = false;
+        <!-- Right: Zoom & Edit Mode -->
+        <div class="flex items-center gap-2">
+          <div class="flex items-center bg-slate-950 border border-slate-800 rounded-lg p-0.5 text-xs">
+            <button id="zoomOutBtn" class="px-2.5 py-1 text-slate-300 hover:bg-slate-800 rounded-md font-bold" title="ซูมออก">➖</button>
+            <span id="zoomLevelText" class="px-2 font-mono text-slate-400">1.0x</span>
+            <button id="zoomInBtn" class="px-2.5 py-1 text-slate-300 hover:bg-slate-800 rounded-md font-bold" title="ซูมเข้า">➕</button>
+          </div>
+
+          <select id="manualPinType" class="bg-slate-950 border border-slate-800 text-xs text-slate-300 rounded-lg px-2 py-1.5 focus:outline-none focus:border-indigo-500" title="เลือกประเภทหมุดเมื่อคลิกเพิ่มเองบนกราฟ">
+            <option value="K">เพิ่มหมุด: K (ฟ้า)</option>
+            <option value="S">เพิ่มหมุด: S (เหลือง)</option>
+            <option value="C">เพิ่มหมุด: C (เขียว)</option>
+            <option value="V">เพิ่มหมุด: V (ชมพู)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Canvas Container -->
+      <div class="relative w-full h-56 sm:h-64 bg-slate-950 rounded-lg border border-slate-800 overflow-hidden select-none">
+        <canvas id="waveformCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+        <!-- Helper Overlay Hint -->
+        <div class="absolute bottom-2 right-2 bg-slate-900/80 backdrop-blur px-2.5 py-1 rounded text-[11px] text-slate-400 pointer-events-none border border-slate-800">
+          คลิก/ลากเพื่อเลื่อนเวลา • ดับเบิลคลิกเพิ่มหมุด • คลิกที่ป้ายหัวหมุด (K/S/C/V) เพื่อลบ
+        </div>
+        <!-- Loading Overlay -->
+        <div id="loadingOverlay" class="hidden absolute inset-0 bg-slate-950/85 backdrop-blur-sm flex flex-col items-center justify-center gap-2 z-20">
+          <div class="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
+          <p class="text-sm font-medium text-indigo-300">กำลังถอดรหัสเสียงและคำนวณ 1024-pt FFT...</p>
+        </div>
+      </div>
+
+      <!-- Stats & Legend Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs">
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+          <span class="flex items-center gap-1.5 bg-sky-500/10 border border-sky-500/30 text-sky-300 px-2.5 py-1 rounded-md font-medium">
+            <span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span> Kick (K): <strong id="countK" class="font-mono text-sm">0</strong>
+          </span>
+          <span class="flex items-center gap-1.5 bg-yellow-500/10 border border-yellow-500/30 text-yellow-300 px-2.5 py-1 rounded-md font-medium">
+            <span class="w-2.5 h-2.5 rounded-full bg-yellow-400"></span> Snare (S): <strong id="countS" class="font-mono text-sm">0</strong>
+          </span>
+          <span class="flex items-center gap-1.5 bg-green-500/10 border border-green-500/30 text-green-300 px-2.5 py-1 rounded-md font-medium">
+            <span class="w-2.5 h-2.5 rounded-full bg-green-400"></span> Clap (C): <strong id="countC" class="font-mono text-sm">0</strong>
+          </span>
+          <span class="flex items-center gap-1.5 bg-pink-500/10 border border-pink-500/30 text-pink-300 px-2.5 py-1 rounded-md font-medium">
+            <span class="w-2.5 h-2.5 rounded-full bg-pink-400"></span> Chant (V): <strong id="countV" class="font-mono text-sm">0</strong>
+          </span>
+        </div>
+
+        <div class="flex items-center gap-3 text-slate-300 bg-slate-950 border border-slate-800 px-3 py-1 rounded-md">
+          <span>รวมทั้งหมด: <strong id="countTotal" class="text-white font-mono">0</strong> หมุด</span>
+          <span class="text-slate-600">|</span>
+          <span>ระยะห่างเฉลี่ย: <strong id="avgGapDisplay" class="text-indigo-400 font-mono">0.00</strong> วินาที</span>
+          <button id="resetManualEditsBtn" class="hidden ml-2 text-amber-400 hover:underline text-[11px]">รีเซ็ตหมุดที่แก้เอง</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Global Greedy NMS Controller -->
+    <section class="bg-slate-900 border border-indigo-500/30 rounded-xl p-3.5 sm:p-4 shadow-lg">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+        <div>
+          <h2 class="text-sm font-bold text-indigo-300 flex items-center gap-1.5">
+            🎛️ ตัวคุมจังหวะรวม (Global Greedy Non-Maximum Suppression)
+          </h2>
+          <p class="text-xs text-slate-400">เปรียบเทียบความเด่นสัมพัทธ์ (Relative Strength) ของทุกย่าน ตัวที่พุ่งแรงสุดในรัศมีนี้จะชนะและได้ปักหมุด</p>
+        </div>
+        <div class="bg-slate-950 border border-slate-800 px-3 py-1 rounded-lg font-mono text-sm text-indigo-400 self-start sm:self-auto">
+          Min Gap: <strong id="valMinGap">0.28</strong> s
+        </div>
+      </div>
+      <input type="range" id="paramMinGap" min="0.15" max="1.50" step="0.01" value="0.28" class="w-full slider-indigo" />
+      <div class="flex justify-between text-[10px] text-slate-500 font-mono mt-1">
+        <span>0.15s (รัวถี่)</span>
+        <span>0.50s (จังหวะกลาง)</span>
+        <span>1.00s</span>
+        <span>1.50s (เน้นเฉพาะบีทหลักห่างๆ)</span>
+      </div>
+    </section>
+
+    <!-- 4-Band Independent Tuner Cards -->
+    <section class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5">
+
+      <!-- 1. KICK (K) -->
+      <div class="bg-slate-900 border border-sky-500/30 rounded-xl p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+          <div class="flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]"></span>
+            <h3 class="font-bold text-sky-400 text-sm">1. Kick (K - กระเดื่อง)</h3>
+          </div>
+          <label class="inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="enableK" checked class="sr-only peer">
+            <div class="w-8 h-4 bg-slate-700 peer-checked:bg-sky-500 rounded-full relative transition after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:w-3 after:h-3 after:rounded-full after:transition-all peer-checked:after:translate-x-4"></div>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+              <span>Low Hz</span><span id="valKLow" class="font-mono text-sky-300">35</span>
+            </div>
+            <input type="range" id="paramKLow" min="20" max="100" step="5" value="35" class="w-full slider-sky" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+              <span>High Hz</span><span id="valKHigh" class="font-mono text-sky-300">130</span>
+            </div>
+            <input type="range" id="paramKHigh" min="80" max="250" step="5" value="130" class="w-full slider-sky" />
+          </div>
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs text-slate-300 mb-1">
+            <span>ความไว (Sensitivity)</span>
+            <span id="valKSens" class="font-mono font-bold text-sky-400">68%</span>
+          </div>
+          <input type="range" id="paramKSens" min="0" max="100" step="1" value="68" class="w-full slider-sky" />
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs text-slate-300 mb-1">
+            <span title="ตัดเสียงเบส 808 ที่ลากยาวออก เหลือเฉพาะหัวกระเดื่องที่กระแทกแล้วหุบเร็ว">Sub Bass Decay Ratio</span>
+            <span id="valKDecay" class="font-mono font-bold text-sky-400">0.72</span>
+          </div>
+          <input type="range" id="paramKDecay" min="0.40" max="0.95" step="0.01" value="0.72" class="w-full slider-sky" />
+          <p class="text-[10px] text-slate-500 mt-1">ค่าน้อย = ตัดเบสลากยาว (808) เข้มงวดขึ้น</p>
+        </div>
+      </div>
+
+      <!-- 2. SNARE (S) -->
+      <div class="bg-slate-900 border border-yellow-500/30 rounded-xl p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+          <div class="flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-yellow-400 shadow-[0_0_8px_#facc15]"></span>
+            <h3 class="font-bold text-yellow-400 text-sm">2. Snare (S - สแนร์)</h3>
+          </div>
+          <label class="inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="enableS" checked class="sr-only peer">
+            <div class="w-8 h-4 bg-slate-700 peer-checked:bg-yellow-500 rounded-full relative transition after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:w-3 after:h-3 after:rounded-full after:transition-all peer-checked:after:translate-x-4"></div>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+              <span>Body Hz</span><span id="valSLow" class="font-mono text-yellow-300">180</span>
+            </div>
+            <input type="range" id="paramSLow" min="120" max="400" step="10" value="180" class="w-full slider-yellow" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+              <span>Wire Hz</span><span id="valSHigh" class="font-mono text-yellow-300">4500</span>
+            </div>
+            <input type="range" id="paramSHigh" min="2000" max="8000" step="100" value="4500" class="w-full slider-yellow" />
+          </div>
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs text-slate-300 mb-1">
+            <span>ความไว (Sensitivity)</span>
+            <span id="valSSens" class="font-mono font-bold text-yellow-400">62%</span>
+          </div>
+          <input type="range" id="paramSSens" min="0" max="100" step="1" value="62" class="w-full slider-yellow" />
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs text-slate-300 mb-1">
+            <span title="วัดความเป็นเสียงซ่า (Noise-like) ของแส้สแนร์ เพื่อแยกออกจากเสียงร้องหรือเครื่องสาย">Spectral Flatness</span>
+            <span id="valSFlat" class="font-mono font-bold text-yellow-400">0.24</span>
+          </div>
+          <input type="range" id="paramSFlat" min="0.05" max="0.60" step="0.01" value="0.24" class="w-full slider-yellow" />
+          <p class="text-[10px] text-slate-500 mt-1">ค่าสูง = กรองเสียงร้อง/เครื่องสายลากยาวออก</p>
+        </div>
+      </div>
+
+      <!-- 3. CLAP (C) -->
+      <div class="bg-slate-900 border border-green-500/30 rounded-xl p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+          <div class="flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-green-400 shadow-[0_0_8px_#4ade80]"></span>
+            <h3 class="font-bold text-green-400 text-sm">3. Clap (C - ปรบมือ)</h3>
+          </div>
+          <label class="inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="enableC" checked class="sr-only peer">
+            <div class="w-8 h-4 bg-slate-700 peer-checked:bg-green-500 rounded-full relative transition after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:w-3 after:h-3 after:rounded-full after:transition-all peer-checked:after:translate-x-4"></div>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+              <span>Low Hz</span><span id="valCLow" class="font-mono text-green-300">1100</span>
+            </div>
+            <input type="range" id="paramCLow" min="600" max="2000" step="50" value="1100" class="w-full slider-green" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+              <span>High Hz</span><span id="valCHigh" class="font-mono text-green-300">6500</span>
+            </div>
+            <input type="range" id="paramCHigh" min="3000" max="10000" step="100" value="6500" class="w-full slider-green" />
+          </div>
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs text-slate-300 mb-1">
+            <span>ความไว (Sensitivity)</span>
+            <span id="valCSens" class="font-mono font-bold text-green-400">60%</span>
+          </div>
+          <input type="range" id="paramCSens" min="0" max="100" step="1" value="60" class="w-full slider-green" />
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs text-slate-300 mb-1">
+            <span title="ตัดหางเสียงลากยาว เพื่อไม่ให้จับโดนเสียงซาวด์แทร็กหรือ Pad ระทึกยาวๆ">Sustain Cutoff</span>
+            <span id="valCSustain" class="font-mono font-bold text-green-400">0.55</span>
+          </div>
+          <input type="range" id="paramCSustain" min="0.20" max="0.90" step="0.01" value="0.55" class="w-full slider-green" />
+          <p class="text-[10px] text-slate-500 mt-1">ค่าน้อย = ตัดเสียงซาวด์แทร็ก/Pad ลากยาวออก</p>
+        </div>
+      </div>
+
+      <!-- 4. SHORT CHANT (V) -->
+      <div class="bg-slate-900 border border-pink-500/30 rounded-xl p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+          <div class="flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-pink-400 shadow-[0_0_8px_#f472b6]"></span>
+            <h3 class="font-bold text-pink-400 text-sm">4. Short Chant (V - คำสั้น)</h3>
+          </div>
+          <label class="inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="enableV" checked class="sr-only peer">
+            <div class="w-8 h-4 bg-slate-700 peer-checked:bg-pink-500 rounded-full relative transition after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:w-3 after:h-3 after:rounded-full after:transition-all peer-checked:after:translate-x-4"></div>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+              <span>Vocal Low</span><span id="valVLow" class="font-mono text-pink-300">350</span>
+            </div>
+            <input type="range" id="paramVLow" min="200" max="600" step="10" value="350" class="w-full slider-pink" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+              <span>Vocal High</span><span id="valVHigh" class="font-mono text-pink-300">2600</span>
+            </div>
+            <input type="range" id="paramVHigh" min="1500" max="4000" step="50" value="2600" class="w-full slider-pink" />
+          </div>
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs text-slate-300 mb-1">
+            <span>ความไวคำกระแทก (Sensitivity)</span>
+            <span id="valVSens" class="font-mono font-bold text-pink-400">55%</span>
+          </div>
+          <input type="range" id="paramVSens" min="0" max="100" step="1" value="55" class="w-full slider-pink" />
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs text-slate-300 mb-1">
+            <span title="จำกัดจำนวนพยางค์สูงสุดในกรอบเวลา 0.65 วินาที เพื่อกันท่อนแร็ปหรือพูดรัว">Rapid-Speech Burst Limiter</span>
+            <span id="valVBurst" class="font-mono font-bold text-pink-400">2 พยางค์ / 0.65s</span>
+          </div>
+          <input type="range" id="paramVBurst" min="1" max="5" step="1" value="2" class="w-full slider-pink" />
+          <p class="text-[10px] text-slate-500 mt-1">จับเฉพาะคำสั้นกระแทก (เช่น DDU-DU, APT.) กันท่อนแร็ป</p>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Live JSON Preview Collapsible -->
+    <details class="bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs">
+      <summary class="cursor-pointer font-semibold text-slate-300 select-none flex items-center justify-between">
+        <span>🔍 ดูตัวอย่าง JSON Config ปัจจุบัน (อัปเดตอัตโนมัติ)</span>
+        <span class="text-slate-500 text-[11px]">คลิกเพื่อเปิด/ปิด</span>
+      </summary>
+      <pre id="jsonPreviewBox" class="mt-3 p-3 bg-slate-950 border border-slate-800 rounded-lg text-emerald-400 font-mono overflow-x-auto text-[11px] leading-relaxed"></pre>
+    </details>
+
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 bg-emerald-600 text-white px-4 py-2.5 rounded-lg shadow-2xl text-sm font-medium transform translate-y-20 opacity-0 transition-all duration-300 z-50 flex items-center gap-2">
+    <span>✅ คัดลอก Config JSON ลงคลิปบอร์ดเรียบร้อยแล้ว!</span>
+  </div>
+
+<script>
+/**
+ * ============================================================================
+ * AUDIO BEAT & PERCUSSION TUNER SANDBOX (1024-pt FFT + Greedy NMS)
+ * ============================================================================
+ */
+
+// --- Application State ---
+const state = {
+  audioCtx: null,
+  audioBuffer: null,
+  isPlaying: false,
+  playbackRate: 1.0,
+  startTime: 0,       // AudioContext time when playback started
+  pauseOffset: 0,     // Offset in seconds within audioBuffer
+  clickEnabled: true,
+  lastTriggeredPinIndex: -1,
+
+  // Pre-computed STFT Frames (1024-pt FFT)
+  fftSize: 1024,
+  hopSize: 256,       // ~5.8ms resolution at 44.1kHz
+  sampleRate: 44100,
+  stftFrames: [],     // Array of Float32Array magnitudes
+  frameTimes: [],     // Time in seconds for each frame
+
+  // Waveform display cache
+  waveformPeaks: [],
+
+  // Detected & Edited Pins: { time: number, type: 'K'|'S'|'C'|'V', strength: number, manual?: boolean }
+  autoPins: [],
+  manualPins: [],
+  deletedAutoTimes: new Set(),
+
+  // Viewport Zoom & Pan
+  zoom: 1.0,
+  scrollOffset: 0.0,  // Start time of visible window in seconds
+  isDragging: false,
+  dragStartX: 0,
+  dragStartScroll: 0,
+  dragMoved: false
+};
+
+// --- DOM References ---
+const canvas = document.getElementById('waveformCanvas');
+const ctx = canvas.getContext('2d');
+
+// --- Helper: Format Time ---
+function formatTime(sec) {
+  if (!isFinite(sec) || sec < 0) sec = 0;
+  const mins = Math.floor(sec / 60);
+  const secs = Math.floor(sec % 60);
+  const ms = Math.floor((sec % 1) * 100);
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${String(ms).padStart(2, '0')}`;
+}
+
+// --- Helper: Show Toast / Message Box ---
+function showToast(msg, isError = false) {
+  const toast = document.getElementById('toast');
+  toast.innerHTML = `<span>${msg}</span>`;
+  toast.className = `fixed bottom-5 right-5 ${isError ? 'bg-rose-600' : 'bg-emerald-600'} text-white px-4 py-2.5 rounded-lg shadow-2xl text-sm font-medium transform transition-all duration-300 z-50 flex items-center gap-2`;
+  requestAnimationFrame(() => {
+    toast.classList.remove('translate-y-20', 'opacity-0');
+  });
+  setTimeout(() => {
+    toast.classList.add('translate-y-20', 'opacity-0');
+  }, 2800);
+}
+
+// --- Fast Radix-2 Cooley-Tukey FFT (1024-point) ---
+class FFT1024 {
+  constructor(size = 1024) {
+    this.size = size;
+    this.rev = new Uint32Array(size);
+    this.cosTable = new Float32Array(size / 2);
+    this.sinTable = new Float32Array(size / 2);
+    this.window = new Float32Array(size);
+
+    const bits = Math.log2(size);
+    for (let i = 0; i < size; i++) {
+      let r = 0;
+      for (let j = 0; j < bits; j++) {
+        r = (r << 1) | ((i >> j) & 1);
+      }
+      this.rev[i] = r;
+      // Hann Window
+      this.window[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (size - 1)));
+    }
+    for (let i = 0; i < size / 2; i++) {
+      this.cosTable[i] = Math.cos((2 * Math.PI * i) / size);
+      this.sinTable[i] = Math.sin((2 * Math.PI * i) / size);
+    }
+    this.real = new Float32Array(size);
+    this.imag = new Float32Array(size);
+  }
+
+  computeMagnitudes(signalSlice) {
+    const n = this.size;
+    for (let i = 0; i < n; i++) {
+      const rIdx = this.rev[i];
+      this.real[i] = (signalSlice[rIdx] || 0) * this.window[rIdx];
+      this.imag[i] = 0;
+    }
+
+    for (let len = 2; len <= n; len <<= 1) {
+      const half = len >> 1;
+      const step = n / len;
+      for (let i = 0; i < n; i += len) {
+        for (let j = 0; j < half; j++) {
+          const k = j * step;
+          const tReal = this.real[i + j + half] * this.cosTable[k] + this.imag[i + j + half] * this.sinTable[k];
+          const tImag = this.imag[i + j + half] * this.cosTable[k] - this.real[i + j + half] * this.sinTable[k];
+          this.real[i + j + half] = this.real[i + j] - tReal;
+          this.imag[i + j + half] = this.imag[i + j] - tImag;
+          this.real[i + j] += tReal;
+          this.imag[i + j] += tImag;
         }
+      }
+    }
 
-        // Video Auto-Recovery & Events
-        activeStageVideo.addEventListener('error', () => {
-            const vidObj = state.videos.find(v => v.id === state.activeVideoId);
-            if (!vidObj || performance.now() - state.lastRecoverAt < 800) return;
-            state.lastRecoverAt = performance.now();
-            vidObj.recoverAttempts = (vidObj.recoverAttempts || 0) + 1;
-            if (vidObj.recoverAttempts <= 4) {
-                activeStageVideo.removeAttribute('src'); activeStageVideo.load();
-                setTimeout(() => {
-                    if (state.activeVideoId === vidObj.id) {
-                        activeStageVideo.src = vidObj.url;
-                        if (state.isPlaying) activeStageVideo.play().catch(() => {});
-                    }
-                }, 60);
-            } else {
-                noClipMessage.classList.remove('hidden');
-                noClipMessage.firstElementChild.innerText = '⚠️ ไฟล์วิดีโอนี้เข้ารหัสที่มือถือไม่รองรับ (แนะนำแปลงเป็น MP4 H.264)';
-            }
-        });
+    const mags = new Float32Array(n / 2);
+    for (let i = 0; i < n / 2; i++) {
+      mags[i] = Math.hypot(this.real[i], this.imag[i]) / (n / 2);
+    }
+    return mags;
+  }
+}
 
-        activeStageVideo.addEventListener('loadeddata', () => {
-            const vidObj = state.videos.find(v => v.id === state.activeVideoId);
-            if (vidObj) {
-                vidObj.recoverAttempts = 0;
-                if (isFinite(activeStageVideo.duration) && activeStageVideo.duration > 0) vidObj.duration = activeStageVideo.duration;
-            }
-            noClipMessage.classList.add('hidden');
-            if (!state.isRecordingExport) activeStageVideo.classList.remove('opacity-0');
-        });
+const fftProcessor = new FFT1024(1024);
 
-        activeStageVideo.addEventListener('seeked', () => {
-            if (state.pendingSeekTime !== null && !state.isPlaying) {
-                const nextT = state.pendingSeekTime; state.pendingSeekTime = null; state.lastSeekAt = performance.now();
-                try { activeStageVideo.currentTime = nextT; } catch (e) {}
-            }
-        });
+// --- Audio File Loading & STFT Pre-computation ---
+document.getElementById('audioFileInput').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
 
-        function safeSeekVideo(vidEl, targetT) {
-            if (!vidEl?.src || vidEl.readyState < 1) return;
-            const dur = vidEl.duration;
-            const clampedT = (isFinite(dur) && dur > 0) ? Math.min(dur - 0.02, Math.max(0, targetT)) : 0;
-            if (vidEl.seeking || performance.now() - state.lastSeekAt < 75) { state.pendingSeekTime = clampedT; return; }
-            state.lastSeekAt = performance.now(); state.pendingSeekTime = null;
-            try { vidEl.currentTime = clampedT; } catch (e) {}
+  stopAudio();
+  document.getElementById('loadingOverlay').classList.remove('hidden');
+  document.getElementById('fileNameDisplay').textContent = `กำลังประมวลผล: ${file.name}`;
+
+  try {
+    if (!state.audioCtx) {
+      state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (state.audioCtx.state === 'suspended') {
+      await state.audioCtx.resume();
+    }
+
+    const arrayBuffer = await file.arrayBuffer();
+    const audioBuffer = await state.audioCtx.decodeAudioData(arrayBuffer);
+
+    state.audioBuffer = audioBuffer;
+    state.sampleRate = audioBuffer.sampleRate;
+    state.zoom = 1.0;
+    state.scrollOffset = 0;
+    state.pauseOffset = 0;
+    state.manualPins = [];
+    state.deletedAutoTimes.clear();
+
+    // Mix down to Mono for analysis
+    const length = audioBuffer.length;
+    const mono = new Float32Array(length);
+    const numChannels = audioBuffer.numberOfChannels;
+    for (let ch = 0; ch < numChannels; ch++) {
+      const chData = audioBuffer.getChannelData(ch);
+      for (let i = 0; i < length; i++) {
+        mono[i] += chData[i] / numChannels;
+      }
+    }
+
+    // Build High-Res Waveform Peaks for Visualization (2400 buckets)
+    buildWaveformPeaks(mono, 2400);
+
+    // Pre-compute 1024-pt STFT frames in chunks so UI stays responsive
+    await computeSTFTAsync(mono, state.sampleRate);
+
+    // Update UI Info
+    document.getElementById('statusDot').className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+    document.getElementById('fileNameDisplay').textContent = file.name;
+    document.getElementById('sampleRateDisplay').textContent = `Sample Rate: ${state.sampleRate} Hz`;
+    document.getElementById('durationDisplay').textContent = `Duration: ${formatTime(audioBuffer.duration)}`;
+    document.getElementById('totalTimeText').textContent = formatTime(audioBuffer.duration);
+    document.getElementById('playPauseBtn').disabled = false;
+    document.getElementById('stopBtn').disabled = false;
+
+    // Run Initial Beat Detection
+    runAnalysis();
+  } catch (err) {
+    console.error(err);
+    showToast('❌ ไม่สามารถถอดรหัสไฟล์เสียง/วิดีโอนี้ได้ กรุณาลองไฟล์ MP3, WAV, M4A หรือ MP4 อื่น', true);
+    document.getElementById('statusDot').className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+    document.getElementById('fileNameDisplay').textContent = 'เกิดข้อผิดพลาดในการโหลดไฟล์';
+  } finally {
+    document.getElementById('loadingOverlay').classList.add('hidden');
+  }
+});
+
+function buildWaveformPeaks(mono, buckets) {
+  const step = Math.max(1, Math.floor(mono.length / buckets));
+  const peaks = new Float32Array(buckets);
+  for (let i = 0; i < buckets; i++) {
+    let maxVal = 0;
+    const start = i * step;
+    const end = Math.min(mono.length, start + step);
+    for (let j = start; j < end; j++) {
+      const abs = Math.abs(mono[j]);
+      if (abs > maxVal) maxVal = abs;
+    }
+    peaks[i] = maxVal;
+  }
+  state.waveformPeaks = peaks;
+}
+
+function computeSTFTAsync(mono, sampleRate) {
+  return new Promise((resolve) => {
+    const fftSize = state.fftSize;
+    const hopSize = state.hopSize;
+    const totalFrames = Math.floor((mono.length - fftSize) / hopSize);
+
+    state.stftFrames = new Array(totalFrames);
+    state.frameTimes = new Float32Array(totalFrames);
+
+    let idx = 0;
+    const chunkSize = 2500;
+
+    function processChunk() {
+      const end = Math.min(totalFrames, idx + chunkSize);
+      for (; idx < end; idx++) {
+        const offset = idx * hopSize;
+        const slice = mono.subarray(offset, offset + fftSize);
+        state.stftFrames[idx] = fftProcessor.computeMagnitudes(slice);
+        state.frameTimes[idx] = (offset + fftSize / 2) / sampleRate;
+      }
+      if (idx < totalFrames) {
+        setTimeout(processChunk, 0);
+      } else {
+        resolve();
+      }
+    }
+    processChunk();
+  });
+}
+
+// --- Read Current Tuner Parameters ---
+function getTunerConfig() {
+  return {
+    global: {
+      minGapSec: parseFloat(document.getElementById('paramMinGap').value)
+    },
+    kick: {
+      enabled: document.getElementById('enableK').checked,
+      lowHz: parseInt(document.getElementById('paramKLow').value),
+      highHz: parseInt(document.getElementById('paramKHigh').value),
+      sensitivity: parseInt(document.getElementById('paramKSens').value),
+      subBassDecayRatio: parseFloat(document.getElementById('paramKDecay').value)
+    },
+    snare: {
+      enabled: document.getElementById('enableS').checked,
+      bodyLowHz: parseInt(document.getElementById('paramSLow').value),
+      wireHighHz: parseInt(document.getElementById('paramSHigh').value),
+      sensitivity: parseInt(document.getElementById('paramSSens').value),
+      spectralFlatnessMin: parseFloat(document.getElementById('paramSFlat').value)
+    },
+    clap: {
+      enabled: document.getElementById('enableC').checked,
+      lowHz: parseInt(document.getElementById('paramCLow').value),
+      highHz: parseInt(document.getElementById('paramCHigh').value),
+      sensitivity: parseInt(document.getElementById('paramCSens').value),
+      sustainCutoff: parseFloat(document.getElementById('paramCSustain').value)
+    },
+    shortChant: {
+      enabled: document.getElementById('enableV').checked,
+      vocalLowHz: parseInt(document.getElementById('paramVLow').value),
+      vocalHighHz: parseInt(document.getElementById('paramVHigh').value),
+      sensitivity: parseInt(document.getElementById('paramVSens').value),
+      maxSyllablesPer650ms: parseInt(document.getElementById('paramVBurst').value)
+    }
+  };
+}
+
+// --- Core Real-Time 4-Band Analysis + Greedy NMS ---
+function runAnalysis() {
+  const cfg = getTunerConfig();
+  updateConfigLabels(cfg);
+
+  if (!state.stftFrames.length) {
+    renderCanvas();
+    return;
+  }
+
+  const numFrames = state.stftFrames.length;
+  const binHz = state.sampleRate / state.fftSize;
+  const hopSec = state.hopSize / state.sampleRate;
+
+  const hzToBin = (hz) => Math.max(1, Math.min(511, Math.round(hz / binHz)));
+
+  // Bin Ranges
+  const kLow = hzToBin(cfg.kick.lowHz), kHigh = Math.max(kLow + 1, hzToBin(cfg.kick.highHz));
+  const sLow = hzToBin(cfg.snare.bodyLowHz), sHigh = Math.max(sLow + 1, hzToBin(cfg.snare.wireHighHz));
+  const cLow = hzToBin(cfg.clap.lowHz), cHigh = Math.max(cLow + 1, hzToBin(cfg.clap.highHz));
+  const vLow = hzToBin(cfg.shortChant.vocalLowHz), vHigh = Math.max(vLow + 1, hzToBin(cfg.shortChant.vocalHighHz));
+
+  // Energy & Feature Arrays
+  const eK = new Float32Array(numFrames);
+  const eS = new Float32Array(numFrames);
+  const flatS = new Float32Array(numFrames);
+  const eC = new Float32Array(numFrames);
+  const eV = new Float32Array(numFrames);
+
+  for (let f = 0; f < numFrames; f++) {
+    const mags = state.stftFrames[f];
+
+    // 1. Kick Band Energy
+    let sumK = 0;
+    for (let b = kLow; b <= kHigh; b++) sumK += mags[b] * mags[b];
+    eK[f] = Math.sqrt(sumK / (kHigh - kLow + 1));
+
+    // 2. Snare Band Energy + Spectral Flatness (Geometric Mean / Arithmetic Mean)
+    let sumS = 0, logSumS = 0, arithSumS = 0, countS = 0;
+    for (let b = sLow; b <= sHigh; b++) {
+      const m = mags[b] + 1e-9;
+      sumS += m * m;
+      logSumS += Math.log(m);
+      arithSumS += m;
+      countS++;
+    }
+    eS[f] = Math.sqrt(sumS / countS);
+    const geomMean = Math.exp(logSumS / countS);
+    const arithMean = arithSumS / countS;
+    flatS[f] = arithMean > 0 ? geomMean / arithMean : 0;
+
+    // 3. Clap Band Energy
+    let sumC = 0;
+    for (let b = cLow; b <= cHigh; b++) sumC += mags[b] * mags[b];
+    eC[f] = Math.sqrt(sumC / (cHigh - cLow + 1));
+
+    // 4. Short Chant (Vocal Formant) Energy
+    let sumV = 0;
+    for (let b = vLow; b <= vHigh; b++) sumV += mags[b] * mags[b];
+    eV[f] = Math.sqrt(sumV / (vHigh - vLow + 1));
+  }
+
+  // Compute Spectral Flux (Positive Onset Differential) & Adaptive Thresholding
+  const candidates = [];
+  const lookbackFrames = Math.max(1, Math.round(0.035 / hopSec)); // ~35ms onset rise
+  const decayFrames = Math.max(2, Math.round(0.14 / hopSec));     // ~140ms decay check
+  const localWin = Math.max(5, Math.round(0.45 / hopSec));        // ~450ms moving baseline
+
+  // Helper to get adaptive local mean
+  const buildMovingAvg = (arr) => {
+    const prefix = new Float32Array(numFrames + 1);
+    for (let i = 0; i < numFrames; i++) prefix[i + 1] = prefix[i] + arr[i];
+    const avg = new Float32Array(numFrames);
+    for (let i = 0; i < numFrames; i++) {
+      const a = Math.max(0, i - localWin);
+      const b = Math.min(numFrames, i + localWin);
+      avg[i] = (prefix[b] - prefix[a]) / (b - a);
+    }
+    return avg;
+  };
+
+  const avgK = buildMovingAvg(eK);
+  const avgS = buildMovingAvg(eS);
+  const avgC = buildMovingAvg(eC);
+  const avgV = buildMovingAvg(eV);
+
+  // Convert Sensitivity (0-100) to threshold multiplier (Higher sensitivity = lower threshold)
+  const sensToThresh = (sens) => 3.2 - (sens / 100) * 2.15; // maps 0..100 -> 3.20..1.05
+
+  const threshK = sensToThresh(cfg.kick.sensitivity);
+  const threshS = sensToThresh(cfg.snare.sensitivity);
+  const threshC = sensToThresh(cfg.clap.sensitivity);
+  const threshV = sensToThresh(cfg.shortChant.sensitivity);
+
+  // Collect Peak Candidates per Band
+  for (let f = lookbackFrames + 1; f < numFrames - decayFrames - 1; f++) {
+    const t = state.frameTimes[f];
+
+    // --- KICK (K) ---
+    if (cfg.kick.enabled && cfg.kick.sensitivity > 0) {
+      if (eK[f] > eK[f - 1] && eK[f] >= eK[f + 1]) {
+        const onset = eK[f] - eK[f - lookbackFrames];
+        const relStrength = onset / (avgK[f] + 1e-6);
+        if (relStrength > threshK && eK[f] > avgK[f] * 1.25) {
+          // Sub Bass Decay Ratio check: eK after 140ms must drop below peak * ratio
+          const futureEnergy = eK[f + decayFrames];
+          const decayRatio = futureEnergy / (eK[f] + 1e-6);
+          if (decayRatio <= cfg.kick.subBassDecayRatio) {
+            candidates.push({ time: t, type: 'K', strength: relStrength / threshK });
+          }
         }
+      }
+    }
 
-        function ensureAudioRouting() {
-            if (!state.audioCtx) {
-                const AC = window.AudioContext || window.webkitAudioContext;
-                if (AC) state.audioCtx = new AC();
-            }
-            if (state.audioCtx && !state.audioStreamDest && state.audioCtx.createMediaStreamDestination) {
-                state.audioStreamDest = state.audioCtx.createMediaStreamDestination();
-            }
-            if (state.audioCtx && state.audioCtx.state === 'suspended') {
-                state.audioCtx.resume().catch(() => {});
-            }
+    // --- SNARE (S) ---
+    if (cfg.snare.enabled && cfg.snare.sensitivity > 0) {
+      if (eS[f] > eS[f - 1] && eS[f] >= eS[f + 1]) {
+        const onset = eS[f] - eS[f - lookbackFrames];
+        const relStrength = onset / (avgS[f] + 1e-6);
+        if (relStrength > threshS && flatS[f] >= cfg.snare.spectralFlatnessMin) {
+          candidates.push({ time: t, type: 'S', strength: (relStrength / threshS) * 1.02 });
         }
+      }
+    }
 
-        // Audio Playback Engine
-        function getCurrentAudioTime() {
-            if (!state.audioLoaded) return 0;
-            if (!state.useWebAudioPlayback) return audioPlayer.currentTime || 0;
-            if (!state.isPlaying) return state.webAudioOffset;
-            const t = state.webAudioOffset + (state.audioCtx.currentTime - state.webAudioStartTime) * state.speed;
-            if (t >= state.duration) {
-                stopWebAudio(); activeStageVideo.pause(); state.webAudioOffset = 0; $('playIcon').innerText = '▶';
-                return state.duration;
-            }
-            return t;
+    // --- CLAP (C) ---
+    if (cfg.clap.enabled && cfg.clap.sensitivity > 0) {
+      if (eC[f] > eC[f - 1] && eC[f] >= eC[f + 1]) {
+        const onset = eC[f] - eC[f - lookbackFrames];
+        const relStrength = onset / (avgC[f] + 1e-6);
+        if (relStrength > threshC) {
+          // Sustain Cutoff check: reject sustained tension pads
+          const futureEnergy = eC[f + decayFrames];
+          const sustainRatio = futureEnergy / (eC[f] + 1e-6);
+          if (sustainRatio <= cfg.clap.sustainCutoff) {
+            candidates.push({ time: t, type: 'C', strength: relStrength / threshC });
+          }
         }
+      }
+    }
 
-        function setCurrentAudioTime(newTime) {
-            const clamped = Math.max(0, Math.min(state.duration || 0, newTime));
-            if (state.useWebAudioPlayback) {
-                const wasPlaying = state.isPlaying;
-                if (wasPlaying) stopWebAudio();
-                state.webAudioOffset = clamped;
-                if (wasPlaying) startWebAudio(clamped);
-            } else audioPlayer.currentTime = clamped;
-            state.activeSlotIdx = state.activeSubCycleIdx = -1;
+    // --- SHORT CHANT (V) ---
+    if (cfg.shortChant.enabled && cfg.shortChant.sensitivity > 0) {
+      if (eV[f] > eV[f - 1] && eV[f] >= eV[f + 1]) {
+        const onset = eV[f] - eV[f - lookbackFrames];
+        const relStrength = onset / (avgV[f] + 1e-6);
+        // Short punchy chant must also decay reasonably fast (not a long sustained note)
+        const futureVocal = eV[f + decayFrames];
+        const isPunchy = (futureVocal / (eV[f] + 1e-6)) < 0.78;
+        if (relStrength > threshV && isPunchy) {
+          candidates.push({ time: t, type: 'V', strength: (relStrength / threshV) * 0.96 });
         }
-
-        function startWebAudio(offset) {
-            if (!state.audioBuffer) return;
-            ensureAudioRouting();
-            if (!state.audioCtx) return;
-            stopWebAudio();
-            const src = state.audioCtx.createBufferSource();
-            src.buffer = state.audioBuffer;
-            src.playbackRate.value = state.speed;
-            src.connect(state.audioCtx.destination);
-            if (state.audioStreamDest) src.connect(state.audioStreamDest);
-            src.start(0, offset);
-            state.webAudioSource = src;
-            state.webAudioStartTime = state.audioCtx.currentTime;
-            state.webAudioOffset = offset;
-            state.isPlaying = true;
-            $('playIcon').innerText = '⏸';
-        }
-
-        function stopWebAudio() {
-            if (state.webAudioSource) {
-                try { state.webAudioSource.stop(); state.webAudioSource.disconnect(); } catch (e) {}
-                state.webAudioSource = null;
-            }
-            state.isPlaying = false;
-            $('playIcon').innerText = '▶';
-        }
-
-        // Init & UI Helpers
-        function resizeCanvases() {
-            const r = waveformCanvas.parentElement.getBoundingClientRect();
-            waveformCanvas.width = r.width * devicePixelRatio; waveformCanvas.height = r.height * devicePixelRatio;
-            waveCtx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
-
-            const hr = stageHeartBarCanvas.getBoundingClientRect();
-            stageHeartBarCanvas.width = Math.max(1, hr.width) * devicePixelRatio;
-            stageHeartBarCanvas.height = Math.max(1, hr.height) * devicePixelRatio;
-            stageHeartCtx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
-
-            updateExportCanvasSize();
-            drawWaveform(); renderPreviewFrame();
-        }
-        window.addEventListener('resize', resizeCanvases);
-        window.addEventListener('load', () => { resizeCanvases(); requestAnimationFrame(mainLoop); });
-
-        function showToast(msg) {
-            const t = $('toast'); t.innerText = msg; t.classList.remove('opacity-0');
-            clearTimeout(t.timer); t.timer = setTimeout(() => t.classList.add('opacity-0'), 2800);
-        }
-
-        function switchTab(tab) {
-            ['gallery', 'beat', 'fx'].forEach(t => {
-                $(`panel-${t}`).classList.toggle('hidden', t !== tab);
-                const b = $(`tab-${t}`);
-                b.className = `flex-1 py-2 text-xs border-b-2 transition ${t === tab ? 'font-semibold text-pink-500 border-pink-500' : 'font-medium text-zinc-400 border-transparent'}`;
-            });
-        }
-
-        // Audio Loader
-        function probeAudioElementDuration(url, timeout = 4500) {
-            return new Promise(resolve => {
-                let done = false;
-                const finish = d => { if (!done) { done = true; resolve(d); } };
-                const check = () => {
-                    const d = audioPlayer.duration;
-                    if (isFinite(d) && d > 0) finish(d);
-                    else if (d === Infinity) {
-                        try { audioPlayer.currentTime = 1e9; setTimeout(() => { const rd = audioPlayer.duration; audioPlayer.currentTime = 0; if (isFinite(rd) && rd > 0) finish(rd); }, 250); } catch (e) {}
-                    }
-                };
-                ['loadedmetadata', 'durationchange', 'canplay'].forEach(ev => audioPlayer.addEventListener(ev, check, { once: true }));
-                audioPlayer.addEventListener('error', () => finish(0), { once: true });
-                audioPlayer.src = url; audioPlayer.load();
-                setTimeout(() => finish(isFinite(audioPlayer.duration) && audioPlayer.duration > 0 ? audioPlayer.duration : 0), timeout);
-            });
-        }
-
-        async function handleAudioFileSelect(inputEl) {
-            const file = inputEl.files?.[0];
-            if (!file) return;
-            if (state.isPlaying) {
-                state.useWebAudioPlayback ? stopWebAudio() : audioPlayer.pause();
-                activeStageVideo.pause();
-                state.isPlaying = false;
-                $('playIcon').innerText = '▶';
-            }
-            showToast(`กำลังโหลดไฟล์เสียง: ${file.name.slice(0, 16)}...`);
-
-            ensureAudioRouting();
-
-            if (state.audioObjectUrl) {
-                try { URL.revokeObjectURL(state.audioObjectUrl); } catch (e) {}
-                state.audioObjectUrl = '';
-            }
-            state.audioBuffer = null;
-
-            const blobUrl = URL.createObjectURL(file);
-            state.audioObjectUrl = blobUrl;
-            inputEl.value = '';
-
-            let decoded = null;
-            if (state.audioCtx) {
-                try {
-                    const rawBuf = await file.arrayBuffer();
-                    decoded = await state.audioCtx.decodeAudioData(rawBuf);
-                } catch (e) {}
-            }
-
-            let dur = decoded?.duration > 0 && isFinite(decoded.duration) ? decoded.duration : 0;
-            if (dur > 0) {
-                state.useWebAudioPlayback = true;
-                audioPlayer.removeAttribute('src');
-                audioPlayer.load();
-                try { URL.revokeObjectURL(blobUrl); } catch (e) {}
-                state.audioObjectUrl = '';
-            } else {
-                dur = await probeAudioElementDuration(blobUrl);
-                if (dur > 0) {
-                    state.useWebAudioPlayback = false;
-                    ensureAudioRouting();
-                    if (state.audioCtx && state.audioStreamDest && !state.mediaElemSourceNode) {
-                        try {
-                            state.mediaElemSourceNode = state.audioCtx.createMediaElementSource(audioPlayer);
-                            state.mediaElemSourceNode.connect(state.audioCtx.destination);
-                            state.mediaElemSourceNode.connect(state.audioStreamDest);
-                        } catch (e) {}
-                    }
-                }
-            }
-
-            if (!dur || !isFinite(dur)) return showToast('❌ ไม่สามารถอ่านไฟล์เสียงนี้ได้');
-
-            Object.assign(state, {
-                audioLoaded: true, audioBuffer: decoded, duration: dur, webAudioOffset: 0,
-                pins: [0, dur], pinLabels: {}, slotAssignments: {}, activeSlotIdx: -1, activeSubCycleIdx: -1
-            });
-            extractPeaks();
-            $('emptyStage').classList.add('hidden');
-            $('durationDisplay').innerText = formatTime(dur);
-            $('statusBadge').innerText = file.name.slice(0, 18);
-            resizeCanvases();
-            showToast('✅ โหลดเสียงสำเร็จ!');
-        }
-
-        function extractPeaks() {
-            const total = Math.max(1, Math.floor(state.duration * 50));
-            state.peaks = [];
-            if (!state.audioBuffer) {
-                for (let i = 0; i < total; i++) state.peaks.push(0.25 + 0.35 * Math.abs(Math.sin(i * 0.18)) * Math.abs(Math.cos(i * 0.07)));
-                return;
-            }
-            const data = state.audioBuffer.getChannelData(0), sr = state.audioBuffer.sampleRate;
-            for (let i = 0; i < total; i++) {
-                const s = Math.floor((i / 50) * sr), e = Math.min(data.length, Math.floor(((i + 1) / 50) * sr));
-                let sum = 0; for (let j = s; j < e; j++) sum += Math.abs(data[j] || 0);
-                state.peaks.push(sum / Math.max(1, e - s));
-            }
-            const max = Math.max(...state.peaks, 0.01);
-            state.peaks = state.peaks.map(p => p / max);
-        }
-
-        function togglePlay() {
-            if (!state.audioLoaded) return showToast('กรุณาเลือกไฟล์เพลงก่อน');
-            ensureAudioRouting();
-            state.activeSlotIdx = state.activeSubCycleIdx = -1;
-            if (state.useWebAudioPlayback) {
-                if (!state.isPlaying) { startWebAudio(state.webAudioOffset >= state.duration ? 0 : state.webAudioOffset); renderPreviewFrame(); }
-                else { state.webAudioOffset = getCurrentAudioTime(); stopWebAudio(); activeStageVideo.pause(); }
-                return;
-            }
-            if (audioPlayer.paused) {
-                audioPlayer.playbackRate = state.speed;
-                audioPlayer.play().then(() => { state.isPlaying = true; $('playIcon').innerText = '⏸'; renderPreviewFrame(); }).catch(() => showToast('แตะปุ่มเล่นอีกครั้ง'));
-            } else { audioPlayer.pause(); activeStageVideo.pause(); state.isPlaying = false; $('playIcon').innerText = '▶'; }
-        }
-        audioPlayer.addEventListener('ended', () => { state.isPlaying = false; activeStageVideo.pause(); $('playIcon').innerText = '▶'; });
-
-        function setSpeed(rate) {
-            const t = getCurrentAudioTime(); state.speed = rate; audioPlayer.playbackRate = rate;
-            if (state.useWebAudioPlayback && state.isPlaying) startWebAudio(t);
-            document.querySelectorAll('.speed-btn').forEach(b => {
-                const on = parseFloat(b.dataset.speed) === rate;
-                b.className = `speed-btn py-2 rounded-lg text-xs font-semibold ${on ? 'bg-pink-600 text-white' : 'bg-zinc-800 text-zinc-300'}`;
-            });
-            renderPreviewFrame(); showToast(`ความเร็วเพลง: ${rate}x`);
-        }
-
-        function adjustBPM(d) {
-            const val = Math.max(40, Math.min(260, (parseInt($('bpmInput').value) || 120) + d));
-            $('bpmInput').value = state.bpm = val; drawWaveform();
-        }
-        $('bpmInput').addEventListener('change', e => { state.bpm = Math.max(40, Math.min(260, parseInt(e.target.value) || 120)); drawWaveform(); });
-
-        function setGrid(r) {
-            state.gridRatio = r;
-            document.querySelectorAll('.grid-btn').forEach(b => {
-                const on = parseInt(b.dataset.grid) === r;
-                b.className = `grid-btn py-1.5 rounded-lg text-xs font-semibold ${on ? 'bg-pink-600 text-white' : 'bg-zinc-800 text-zinc-300'}`;
-            });
-            drawWaveform();
-        }
-
-        // --- Smart Multi-Band FFT & Rhythmic Transient Detector (Kick / Snare / Clap / Vocal Punch) ---
-        function setDrumTargetMode(mode) {
-            state.drumTargetMode = mode;
-            document.querySelectorAll('.drum-mode-btn').forEach(b => {
-                const on = b.dataset.mode === mode;
-                b.className = `drum-mode-btn py-2 px-1 rounded-lg text-[10px] font-bold border ${on ? 'bg-pink-600 text-white border-pink-400/40' : 'bg-zinc-900 text-zinc-300 border-zinc-700'}`;
-            });
-        }
-
-        function clearAllPins() {
-            if (!state.audioLoaded) return;
-            state.pins = [0, state.duration]; state.pinLabels = {}; state.activeSlotIdx = state.activeSubCycleIdx = -1;
-            drawWaveform(); renderPreviewFrame(); showToast('🗑️ ล้างหมุดทั้งหมดแล้ว');
-        }
-
-        function computeFFT1024(real, imag) {
-            const n = 1024;
-            for (let i = 0, j = 0; i < n; i++) {
-                if (i < j) { [real[i], real[j]] = [real[j], real[i]]; [imag[i], imag[j]] = [imag[j], imag[i]]; }
-                let m = n >> 1; while (m >= 1 && j >= m) { j -= m; m >>= 1; } j += m;
-            }
-            for (let size = 2; size <= n; size <<= 1) {
-                const half = size >> 1, theta = (-2 * Math.PI) / size, wSR = Math.cos(theta), wSI = Math.sin(theta);
-                for (let i = 0; i < n; i += size) {
-                    let wR = 1, wI = 0;
-                    for (let k = 0; k < half; k++) {
-                        const e = i + k, o = e + half, tR = wR * real[o] - wI * imag[o], tI = wR * imag[o] + wI * real[o];
-                        real[o] = real[e] - tR; imag[o] = imag[e] - tI; real[e] += tR; imag[e] += tI;
-                        [wR, wI] = [wR * wSR - wI * wSI, wR * wSI + wI * wSR];
-                    }
-                }
-            }
-        }
-
-        function computeMultiBandFFTCurves() {
-            const stepSec = 0.015, totalSteps = Math.max(1, Math.floor(state.duration / stepSec));
-            const kickCurve = new Float32Array(totalSteps);
-            const snareCurve = new Float32Array(totalSteps);
-            const clapCurve = new Float32Array(totalSteps);
-            const vocalCurve = new Float32Array(totalSteps);
-            const totalEnergy = new Float32Array(totalSteps);
-
-            if (!state.audioBuffer) {
-                for (let s = 0; s < totalSteps; s++) {
-                    const v = state.peaks[Math.min(state.peaks.length - 1, Math.floor(s * stepSec * 50))] || 0;
-                    kickCurve[s] = v; snareCurve[s] = v * 0.85; clapCurve[s] = v * 0.8; vocalCurve[s] = v * 0.75; totalEnergy[s] = v;
-                }
-                return { kickCurve, snareCurve, clapCurve, vocalCurve, totalEnergy, stepSec };
-            }
-
-            const raw = state.audioBuffer.getChannelData(0);
-            const rawR = state.audioBuffer.numberOfChannels > 1 ? state.audioBuffer.getChannelData(1) : null;
-            const sr = state.audioBuffer.sampleRate, fftSize = 1024, binHz = sr / fftSize;
-            const hann = Float32Array.from({ length: fftSize }, (_, i) => 0.5 * (1 - Math.cos((2 * Math.PI * i) / (fftSize - 1))));
-
-            // Frequency bands
-            const bSub = Math.max(1, Math.floor(48 / binHz));
-            const bK1 = Math.max(1, Math.floor(50 / binHz)), bK2 = Math.max(bK1 + 1, Math.floor(155 / binHz));
-            const bS1 = Math.max(bK2 + 1, Math.floor(175 / binHz)), bS2 = Math.max(bS1 + 1, Math.floor(480 / binHz));
-            const bH1 = Math.max(bS2 + 1, Math.floor(1500 / binHz)), bH2 = Math.min(511, Math.floor(4200 / binHz));
-            const bC1 = Math.max(1, Math.floor(950 / binHz)), bC2 = Math.min(511, Math.floor(3800 / binHz));
-            const bC3 = Math.max(bC2 + 1, Math.floor(4500 / binHz)), bC4 = Math.min(511, Math.floor(8500 / binHz));
-            // Vocal Punch / Chant band (APT. "อา-พา-ทือ", "อ่า-ฮ่า", DDU-DU): 260Hz - 2400Hz
-            const bV1 = Math.max(1, Math.floor(260 / binHz)), bV2 = Math.min(511, Math.floor(2400 / binHz));
-
-            const real = new Float32Array(fftSize), imag = new Float32Array(fftSize);
-            const avgBand = (a, b) => {
-                if (b < a) return 0;
-                let s = 0;
-                for (let k = a; k <= b; k++) s += Math.hypot(real[k], imag[k]);
-                return s / (b - a + 1);
-            };
-
-            // Spectral flatness helper (distinguishes broadband snare/clap from tonal vocals)
-            const bandFlatness = (a, b) => {
-                if (b <= a) return 0;
-                let logSum = 0, linSum = 0, cnt = 0;
-                for (let k = a; k <= b; k++) {
-                    const m = Math.max(1e-7, Math.hypot(real[k], imag[k]));
-                    logSum += Math.log(m);
-                    linSum += m;
-                    cnt++;
-                }
-                const geoMean = Math.exp(logSum / cnt);
-                const ariMean = linSum / cnt;
-                return ariMean > 1e-6 ? Math.min(1, geoMean / ariMean) : 0;
-            };
-
-            for (let s = 0; s < totalSteps; s++) {
-                const start = Math.max(0, Math.floor(s * stepSec * sr) - (fftSize >> 1));
-                let rms = 0;
-                for (let i = 0; i < fftSize; i++) {
-                    const v = rawR ? ((raw[start + i] || 0) + (rawR[start + i] || 0)) * 0.5 : (raw[start + i] || 0);
-                    real[i] = v * hann[i]; imag[i] = 0; rms += v * v;
-                }
-                totalEnergy[s] = Math.sqrt(rms / fftSize);
-                computeFFT1024(real, imag);
-
-                const lowKick = avgBand(bK1, bK2);
-                const subEnergy = avgBand(1, bSub);
-                const snareBody = avgBand(bS1, bS2);
-                const snareSnap = avgBand(bH1, bH2);
-                const clapMidHigh = avgBand(bC1, bC2) * 1.2 + avgBand(bC3, bC4) * 1.1;
-                const vocalMid = avgBand(bV1, bV2);
-
-                // Spectral flatness boosts broadband percussion (snare/clap) and reduces pure tonal vocal bleed
-                const percFlatness = bandFlatness(bC1, bC4);
-                const percWeight = 0.55 + percFlatness * 0.95;
-
-                // Log-compressed curves so quiet intro chants (like APT.) aren't crushed by loud chorus peaks
-                kickCurve[s] = Math.log1p(Math.max(0, lowKick - subEnergy * 0.25) * 18);
-                snareCurve[s] = Math.log1p(Math.max(0, (snareBody * 0.65 + snareSnap * 1.35) * percWeight) * 18);
-                clapCurve[s] = Math.log1p(Math.max(0, (clapMidHigh * percWeight) - lowKick * 0.12) * 18);
-                vocalCurve[s] = Math.log1p(Math.max(0, vocalMid - lowKick * 0.18) * 20);
-            }
-
-            return { kickCurve, snareCurve, clapCurve, vocalCurve, totalEnergy, stepSec };
-        }
-
-        function detectBandOnsets(curve, totalEnergy, stepSec, sliderPct, minGapSec, tag, opts = {}) {
-            if (sliderPct <= 0) return [];
-            const n = curve.length, flux = new Float32Array(n);
-            for (let i = 2; i < n; i++) {
-                // Capture sharp upward attack relative to recent 30ms floor
-                flux[i] = Math.max(0, curve[i] - Math.min(curve[i - 1], curve[i - 2]));
-            }
-
-            // Collect local peak candidates
-            const peakValues = [];
-            for (let i = 2; i < n - 2; i++) {
-                if (flux[i] > 0 && flux[i] >= flux[i - 1] && flux[i] >= flux[i + 1]) {
-                    peakValues.push(flux[i]);
-                }
-            }
-            if (peakValues.length === 0) return [];
-
-            // Non-linear sensitivity curve: low slider = only strongest beats, high slider = catches subtle hits
-            peakValues.sort((a, b) => a - b);
-            const normSlider = sliderPct / 100;
-            const keepRatio = 0.008 + Math.pow(normSlider, 1.65) * 0.88;
-            const quantileIdx = Math.max(0, Math.min(peakValues.length - 1, Math.floor(peakValues.length * (1 - keepRatio))));
-            const globalThreshold = peakValues[quantileIdx];
-
-            // Very low absolute silence gate so quiet acapella intros (e.g., APT. "uh-huh") still pass
-            const sortedE = Array.from(totalEnergy).sort((a, b) => a - b);
-            const absNoiseFloor = (sortedE[Math.floor(sortedE.length * 0.05)] || 0) * 1.15;
-
-            const hits = [];
-            let lastTime = -minGapSec;
-            const winHalf = Math.round(0.45 / stepSec);
-            const decaySteps = Math.round(0.13 / stepSec); // ~130ms lookahead for decay/sustain check
-
-            // Prominence factor scales smoothly from strict (1.75) at low slider to permissive (0.45) at 100%
-            const prominenceFactor = 1.75 - normSlider * 1.30;
-
-            for (let i = 2; i < n - 2; i++) {
-                const t = i * stepSec;
-                if (t <= 0.08 || t >= state.duration - 0.08 || t - lastTime < minGapSec * 0.75) continue;
-                if (flux[i] < flux[i - 1] || flux[i] < flux[i + 1]) continue;
-                if (totalEnergy[i] <= absNoiseFloor) continue;
-
-                // Local window mean & local adaptive threshold (handles quiet intros vs loud choruses)
-                let localSum = 0, localMax = 0, cnt = 0;
-                for (let w = Math.max(0, i - winHalf); w <= Math.min(n - 1, i + winHalf); w++) {
-                    localSum += flux[w];
-                    if (flux[w] > localMax) localMax = flux[w];
-                    cnt++;
-                }
-                const localMean = localSum / Math.max(1, cnt);
-
-                // Blend global threshold (70%) with local adaptive threshold (30%) so quiet intros still trigger
-                const effectiveThreshold = Math.min(globalThreshold, localMax * (0.85 - normSlider * 0.55));
-                if (flux[i] < effectiveThreshold) continue;
-                if (flux[i] < localMean * prominenceFactor) continue;
-
-                let strength = flux[i] / Math.max(1e-5, globalThreshold);
-
-                // 1) Sub-Bass Sustaining Filter (for Kick): if low energy stays flat/high after 130ms, penalize
-                if (tag === 'K' && opts.filterSubBass && i + decaySteps < n) {
-                    const peakLevel = curve[i];
-                    const afterLevel = curve[i + decaySteps];
-                    const preLevel = Math.min(curve[i - 1], curve[i - 2]);
-                    const rise = peakLevel - preLevel;
-                    const drop = peakLevel - afterLevel;
-                    if (rise > 0 && drop < rise * 0.28) {
-                        // Sustained sub-bass note rather than punchy kick
-                        if (normSlider < 0.85) continue;
-                        strength *= 0.45;
-                    }
-                }
-
-                // 2) Short Rhythmic Chant vs Rapid Speech/Rap Filter (for Vocal Punch 'V')
-                if (tag === 'V') {
-                    // Check valley contrast before onset (short punchy syllables drop low between words)
-                    const preFloor = Math.min(curve[Math.max(0, i - 3)], curve[Math.max(0, i - 4)]);
-                    const contrastRatio = (curve[i] - preFloor) / Math.max(1e-4, curve[i]);
-                    if (contrastRatio < (0.38 - normSlider * 0.22)) continue;
-
-                    // Rapid-speech burst limiter: count how many vocal peaks occurred in the past 0.65s
-                    if (opts.filterFastRap) {
-                        let recentVocalHits = 0;
-                        for (let hIdx = hits.length - 1; hIdx >= 0; hIdx--) {
-                            if (t - hits[hIdx].time <= 0.65) recentVocalHits++;
-                            else break;
-                        }
-                        // If 3+ rapid syllables within 0.65s (fast rap/talking), suppress rapid chatter
-                        if (recentVocalHits >= 3) continue;
-                    }
-
-                    // Slightly scale vocal strength so actual drum hits still win when both hit together
-                    strength *= 0.88;
-                }
-
-                // 3) Rhythmic Grid Consistency Bonus (e.g., steady "APT. APT." or "DDU-DU DDU-DU")
-                if (hits.length >= 2) {
-                    const prev1 = hits[hits.length - 1].time;
-                    const prev2 = hits[hits.length - 2].time;
-                    const lastInterval = prev1 - prev2;
-                    const currInterval = t - prev1;
-                    if (lastInterval >= 0.22 && lastInterval <= 1.2) {
-                        const ratio = currInterval / lastInterval;
-                        // Matches 1x beat, 0.5x half-beat, or 2x double-beat within 12% tolerance
-                        if (Math.abs(ratio - 1.0) < 0.12 || Math.abs(ratio - 0.5) < 0.08 || Math.abs(ratio - 2.0) < 0.18) {
-                            strength *= 1.30;
-                        }
-                    }
-                }
-
-                const aligned = snapToVisualGraphOnset(t);
-                if (aligned - lastTime >= minGapSec * 0.75) {
-                    hits.push({ time: aligned, type: tag, score: flux[i], strength });
-                    lastTime = aligned;
-                }
-            }
-            return hits;
-        }
-
-        function snapToVisualGraphOnset(rawTime) {
-            if (!state.peaks.length) return rawTime;
-            const c = Math.round(rawTime * 50);
-            let best = c, bestJump = -1;
-            for (let i = Math.max(1, c - 2); i <= Math.min(state.peaks.length - 1, c + 2); i++) {
-                const j = (state.peaks[i] - state.peaks[i - 1]) + state.peaks[i] * 0.35;
-                if (j > bestJump) { bestJump = j; best = i; }
-            }
-            return Number((best / 50).toFixed(3));
-        }
-
-        function runAutoBeatDrum() {
-            if (!state.audioLoaded) return showToast('กรุณาเลือกไฟล์เพลงก่อน');
-            showToast('🧠 กำลังวิเคราะห์ FFT & แยกจังหวะเสียง...');
-
-            setTimeout(() => {
-                const kPct = parseInt($('kickSensitivity').value) || 0;
-                const sPct = parseInt($('snareSensitivity').value) || 0;
-                const cPct = parseInt($('clapSensitivity').value) || 0;
-                const vPct = parseInt($('vocalSensitivity').value) || 0;
-                const minGap = parseFloat($('drumMinGap').value) || 0.40;
-                const mode = state.drumTargetMode;
-                const opts = {
-                    filterSubBass: $('filterSubBassToggle').checked,
-                    filterFastRap: $('filterFastRapToggle').checked
-                };
-
-                const { kickCurve, snareCurve, clapCurve, vocalCurve, totalEnergy, stepSec } = computeMultiBandFFTCurves();
-
-                let hits = [];
-                if (mode === 'kick' || mode === 'drums' || mode === 'all') {
-                    hits.push(...detectBandOnsets(kickCurve, totalEnergy, stepSec, kPct, minGap, 'K', opts));
-                }
-                if (mode === 'snare' || mode === 'drums' || mode === 'all') {
-                    hits.push(...detectBandOnsets(snareCurve, totalEnergy, stepSec, sPct, minGap, 'S', opts));
-                }
-                if (mode === 'clap' || mode === 'drums' || mode === 'all') {
-                    hits.push(...detectBandOnsets(clapCurve, totalEnergy, stepSec, cPct, minGap, 'C', opts));
-                }
-                if (mode === 'vocal' || mode === 'all') {
-                    hits.push(...detectBandOnsets(vocalCurve, totalEnergy, stepSec, vPct, minGap, 'V', opts));
-                }
-
-                // Winner-takes-all Non-Maximum Suppression: strongest relative prominence wins within minGap
-                hits.sort((a, b) => b.strength - a.strength);
-                const selected = [];
-                for (const h of hits) {
-                    const conflict = selected.some(s => Math.abs(s.time - h.time) < minGap * 0.85);
-                    if (!conflict) selected.push(h);
-                }
-                selected.sort((a, b) => a.time - b.time);
-
-                const newPins = [0, state.duration], newLabels = {};
-                let kCnt = 0, sCnt = 0, cCnt = 0, vCnt = 0;
-                for (const m of selected) {
-                    newPins.push(m.time);
-                    newLabels[m.time.toFixed(3)] = m.type;
-                    if (m.type === 'K') kCnt++;
-                    else if (m.type === 'S') sCnt++;
-                    else if (m.type === 'C') cCnt++;
-                    else if (m.type === 'V') vCnt++;
-                }
-                newPins.sort((a, b) => a - b);
-                state.pins = newPins; state.pinLabels = newLabels; state.activeSlotIdx = state.activeSubCycleIdx = -1;
-
-                navigator.vibrate?.([30, 40, 30]);
-                drawWaveform(); renderPreviewFrame();
-                showToast(`🥁 ปักหมุด: K:${kCnt} | S:${sCnt} | C:${cCnt} | V:${vCnt} (${state.pins.length - 1} ช่อง)`);
-            }, 25);
-        }
-
-        // --- Multi-Scene Auto Fill ---
-        function autoFillSlots() {
-            if (!state.videos.length) return showToast('กรุณาเพิ่มคลิปในคลังวิดีโอก่อน');
-            const totalSlots = Math.max(1, state.pins.length - 1), mode = $('autoFillMode').value, emptyOnly = $('autoFillEmptyOnly').checked;
-            let count = 0, lastId = null, seq = 0;
-
-            for (let s = 0; s < totalSlots; s++) {
-                if (emptyOnly && state.slotAssignments[s]) { lastId = state.slotAssignments[s]; continue; }
-                let vidId = state.selectedVideoId || state.videos[0].id;
-                if (mode === 'random_no_repeat' && state.videos.length > 1) {
-                    const pool = state.videos.filter(v => v.id !== lastId);
-                    vidId = pool[Math.floor(Math.random() * pool.length)].id;
-                } else if (mode === 'round_robin') {
-                    vidId = state.videos[seq++ % state.videos.length].id;
-                }
-                state.slotAssignments[s] = lastId = vidId; count++;
-            }
-            state.activeSlotIdx = state.activeSubCycleIdx = -1;
-            drawWaveform(); renderPreviewFrame();
-            showToast(`🪄 Fill Auto เติมคลิปลง ${count} ช่องแล้ว!`);
-        }
-
-        function clearAllSlotAssignments() {
-            state.slotAssignments = {}; state.activeSlotIdx = state.activeSubCycleIdx = -1;
-            activeStageVideo.pause(); drawWaveform(); renderPreviewFrame(); showToast('🗑️ ล้างคลิปทุกช่องแล้ว');
-        }
-
-        // --- Pins & Slots ---
-        function addPinAtCurrentTime() {
-            if (!state.audioLoaded) return showToast('เลือกไฟล์เพลงก่อน');
-            const t = Number(getCurrentAudioTime().toFixed(3));
-            if (state.pins.some(p => Math.abs(p - t) < 0.08)) return showToast('มีหมุดใกล้ตำแหน่งนี้แล้ว');
-            state.pins.push(t); state.pins.sort((a, b) => a - b); state.activeSlotIdx = state.activeSubCycleIdx = -1;
-            navigator.vibrate?.(25); showToast(`📍 ปักหมุดที่ ${formatTime(t)}`); drawWaveform(); renderPreviewFrame();
-        }
-
-        function deleteNearestPin() {
-            if (!state.audioLoaded || state.pins.length <= 2) return showToast('ไม่มีหมุดให้ลบ');
-            const t = getCurrentAudioTime();
-            let idx = -1, minD = Infinity;
-            for (let i = 1; i < state.pins.length - 1; i++) { const d = Math.abs(state.pins[i] - t); if (d < minD) { minD = d; idx = i; } }
-            if (idx !== -1 && minD <= 1.5) {
-                const rem = state.pins[idx]; delete state.pinLabels[rem.toFixed(3)]; state.pins.splice(idx, 1);
-                state.activeSlotIdx = state.activeSubCycleIdx = -1;
-                navigator.vibrate?.([25, 40, 25]); showToast(`🗑️ ลบหมุด ${formatTime(rem)} แล้ว`); drawWaveform(); renderPreviewFrame();
-            } else showToast('เลื่อนเส้นสีชมพูให้ใกล้หมุดก่อนลบ');
-        }
-
-        function getCurrentSlotIndex() {
-            const t = getCurrentAudioTime();
-            for (let i = 0; i < state.pins.length - 1; i++) if (t >= state.pins[i] && t < state.pins[i + 1]) return i;
-            return Math.max(0, state.pins.length - 2);
-        }
-
-        function jumpSlot(dir) {
-            if (state.pins.length < 2) return;
-            const target = Math.max(0, Math.min(state.pins.length - 2, getCurrentSlotIndex() + dir));
-            setCurrentAudioTime(state.pins[target] + 0.001); drawWaveform(); renderPreviewFrame();
-        }
-
-        // --- Video Gallery (Zero-Copy Blob URL + Memory Cleanup) ---
-        async function loadVideoIntoMemory(file) {
-            const url = URL.createObjectURL(file);
-            const id = 'vid_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
-            const meta = await new Promise(resolve => {
-                const v = Object.assign(document.createElement('video'), { src: url, muted: true, playsInline: true, preload: 'metadata' });
-                v.style.cssText = 'position:fixed;bottom:0;right:0;width:64px;height:36px;opacity:.01;pointer-events:none;z-index:-1;';
-                document.body.appendChild(v);
-                let done = false;
-                const finish = (thumbUrl, dur) => {
-                    if (!done) {
-                        done = true;
-                        v.pause();
-                        v.removeAttribute('src');
-                        v.load();
-                        v.remove();
-                        resolve({ thumbUrl, duration: isFinite(dur) && dur > 0 ? dur : 0 });
-                    }
-                };
-                const capture = () => {
-                    try {
-                        if (v.videoWidth > 0) {
-                            const c = Object.assign(document.createElement('canvas'), { width: 160, height: 90 });
-                            c.getContext('2d').drawImage(v, 0, 0, 160, 90);
-                            return finish(c.toDataURL('image/jpeg', 0.6), v.duration);
-                        }
-                    } catch (e) {}
-                    finish(null, v.duration);
-                };
-                v.addEventListener('loadeddata', () => {
-                    try { v.currentTime = Math.min(0.1, (v.duration || 0) * 0.1); } catch (e) {}
-                    setTimeout(capture, 120);
-                }, { once: true });
-                v.addEventListener('error', () => finish(null, 0), { once: true });
-                setTimeout(() => finish(null, v.duration || 0), 3000);
-            });
-            return { id, name: file.name, url, thumbUrl: meta.thumbUrl, duration: meta.duration, recoverAttempts: 0 };
-        }
-
-        $('videoUpload').addEventListener('change', async e => {
-            const files = Array.from(e.target.files);
-            if (!files.length) return;
-            showToast(`กำลังนำเข้าวิดีโอ ${files.length} คลิป...`);
-            for (const f of files) { const item = await loadVideoIntoMemory(f); state.videos.push(item); if (!state.selectedVideoId) state.selectedVideoId = item.id; }
-            e.target.value = ''; renderGallery(); renderPreviewFrame(); showToast(`✅ เพิ่มวิดีโอแล้ว ${files.length} คลิป`);
-        });
-
-        function clearVideoGallery() {
-            if (!state.videos.length) return;
-            activeStageVideo.pause();
-            activeStageVideo.removeAttribute('src');
-            activeStageVideo.load();
-            for (const v of state.videos) {
-                try { URL.revokeObjectURL(v.url); } catch (e) {}
-            }
-            state.videos = [];
-            state.selectedVideoId = null;
-            state.slotAssignments = {};
-            state.activeVideoId = null;
-            state.activeSlotIdx = state.activeSubCycleIdx = -1;
-            renderGallery(); drawWaveform(); renderPreviewFrame();
-            showToast('🗑️ ล้างคลังวิดีโอและคืนหน่วยความจำแล้ว');
-        }
-
-        function renderGallery() {
-            const grid = $('galleryGrid'); $('clipCount').innerText = state.videos.length; grid.innerHTML = '';
-            state.videos.forEach((v, idx) => {
-                const sel = v.id === state.selectedVideoId;
-                const card = document.createElement('div');
-                card.className = `relative aspect-video bg-zinc-900 rounded-lg overflow-hidden border-2 cursor-pointer transition ${sel ? 'border-pink-500 ring-2 ring-pink-500/40 scale-[0.98]' : 'border-zinc-800'}`;
-                card.onclick = () => { state.selectedVideoId = v.id; renderGallery(); };
-                card.innerHTML = `${v.thumbUrl ? `<img src="${v.thumbUrl}" class="w-full h-full object-cover pointer-events-none">` : '<div class="w-full h-full flex items-center justify-center bg-zinc-800 text-lg">🎬</div>'}
-                    <span class="absolute top-1 left-1 px-1.5 bg-black/75 rounded text-[9px] font-bold text-pink-400">#${idx + 1}${v.duration > 0 ? ` (${v.duration.toFixed(1)}s)` : ''}</span>
-                    <div class="absolute bottom-0 inset-x-0 bg-black/75 px-1.5 py-0.5 text-[9px] truncate text-zinc-200">${v.name}</div>`;
-                grid.appendChild(card);
-            });
-        }
-
-        function assignSelectedVideoToSlot() {
-            if (!state.selectedVideoId) return showToast('กรุณาเลือกคลิปในคลังก่อน');
-            const slot = getCurrentSlotIndex(); state.slotAssignments[slot] = state.selectedVideoId; state.activeSlotIdx = state.activeSubCycleIdx = -1;
-            navigator.vibrate?.(20); showToast(`🎬 ใส่คลิปลงช่องที่ ${slot + 1} แล้ว`); drawWaveform(); renderPreviewFrame();
-        }
-
-        function removeVideoFromSlot() {
-            const slot = getCurrentSlotIndex();
-            if (state.slotAssignments[slot]) { delete state.slotAssignments[slot]; state.activeSlotIdx = state.activeSubCycleIdx = -1; activeStageVideo.pause(); drawWaveform(); renderPreviewFrame(); }
-        }
-
-        // --- Waveform Touch & Render ---
-        const pxPerSec = 90;
-        waveformCanvas.addEventListener('touchstart', e => {
-            if (!state.audioLoaded) return;
-            const touch = e.touches[0]; state.isDraggingWaveform = true; state.dragStartX = touch.clientX; state.dragStartTime = getCurrentAudioTime();
-            const touchedTime = state.dragStartTime + (touch.clientX - waveformCanvas.getBoundingClientRect().width / 2) / pxPerSec;
-            state.longPressTimer = setTimeout(() => {
-                const idx = state.pins.findIndex((p, i) => i > 0 && i < state.pins.length - 1 && Math.abs(p - touchedTime) < 0.25);
-                if (idx !== -1) {
-                    delete state.pinLabels[state.pins[idx].toFixed(3)]; state.pins.splice(idx, 1); state.activeSlotIdx = state.activeSubCycleIdx = -1;
-                    navigator.vibrate?.([30, 50, 30]); showToast('🗑️ ลบหมุดจังหวะแล้ว'); drawWaveform(); renderPreviewFrame();
-                }
-            }, 550);
-        }, { passive: true });
-
-        waveformCanvas.addEventListener('touchmove', e => {
-            if (!state.isDraggingWaveform || !state.audioLoaded) return;
-            clearTimeout(state.longPressTimer);
-            setCurrentAudioTime(state.dragStartTime - (e.touches[0].clientX - state.dragStartX) / pxPerSec);
-            drawWaveform(); renderPreviewFrame();
-        }, { passive: true });
-
-        waveformCanvas.addEventListener('touchend', () => {
-            state.isDraggingWaveform = false; clearTimeout(state.longPressTimer);
-            if (!state.isPlaying && state.audioLoaded) { state.lastSeekAt = 0; state.activeSlotIdx = state.activeSubCycleIdx = -1; renderPreviewFrame(); }
-        });
-
-        function drawWaveform() {
-            const w = waveformCanvas.width / devicePixelRatio, h = waveformCanvas.height / devicePixelRatio, cx = w / 2, cur = getCurrentAudioTime();
-            waveCtx.clearRect(0, 0, w, h);
-
-            const beatInt = (60 / state.bpm) / state.gridRatio;
-            if (state.duration > 0 && beatInt > 0.05) {
-                waveCtx.strokeStyle = 'rgba(255,255,255,0.07)'; waveCtx.lineWidth = 1;
-                for (let b = Math.max(0, Math.floor((cur - cx / pxPerSec) / beatInt)); b <= Math.ceil((cur + cx / pxPerSec) / beatInt); b++) {
-                    const bx = cx + (b * beatInt - cur) * pxPerSec;
-                    waveCtx.beginPath(); waveCtx.moveTo(bx, 0); waveCtx.lineTo(bx, h); waveCtx.stroke();
-                }
-            }
-
-            for (let i = 0; i < state.pins.length - 1; i++) {
-                const x1 = cx + (state.pins[i] - cur) * pxPerSec, x2 = cx + (state.pins[i + 1] - cur) * pxPerSec;
-                if (x2 < 0 || x1 > w) continue;
-                const vidId = state.slotAssignments[i];
-                if (vidId) {
-                    const vIdx = state.videos.findIndex(v => v.id === vidId);
-                    waveCtx.fillStyle = 'rgba(139,92,246,0.22)'; waveCtx.fillRect(x1, 0, x2 - x1, h);
-                    waveCtx.fillStyle = '#c4b5fd'; waveCtx.font = '10px Kanit';
-                    waveCtx.fillText(`🎬 ${vIdx >= 0 ? `ฉาก#${vIdx + 1}` : `#${i + 1}`}`, Math.max(x1 + 4, 4), h - 6);
-                }
-            }
-
-            waveCtx.fillStyle = '#ec4899';
-            for (let i = 0; i < state.peaks.length; i++) {
-                const x = cx + (i / 50 - cur) * pxPerSec;
-                if (x >= -5 && x <= w + 5) { const bh = Math.max(3, state.peaks[i] * h * 0.62); waveCtx.fillRect(x, (h - bh) / 2, 1.5, bh); }
-            }
-
-            state.pins.forEach(pt => {
-                const px = cx + (pt - cur) * pxPerSec;
-                if (px < -10 || px > w + 10) return;
-                const tag = state.pinLabels[pt.toFixed(3)];
-                const lineCol = tag === 'V' ? '#e879f9' : (tag === 'C' ? '#34d399' : (tag === 'S' ? '#fbbf24' : '#38bdf8'));
-                const badgeCol = tag === 'V' ? '#c026d3' : (tag === 'C' ? '#059669' : (tag === 'S' ? '#d97706' : '#0284c7'));
-                waveCtx.strokeStyle = lineCol; waveCtx.lineWidth = 2;
-                waveCtx.beginPath(); waveCtx.moveTo(px, 0); waveCtx.lineTo(px, h); waveCtx.stroke();
-                waveCtx.fillStyle = badgeCol;
-                waveCtx.beginPath(); waveCtx.arc(px, 10, 6.5, 0, Math.PI * 2); waveCtx.fill();
-                if (tag) {
-                    waveCtx.fillStyle = '#fff'; waveCtx.font = 'bold 8px Kanit'; waveCtx.textAlign = 'center'; waveCtx.textBaseline = 'middle';
-                    waveCtx.fillText(tag, px, 10.5); waveCtx.textAlign = 'start'; waveCtx.textBaseline = 'alphabetic';
-                }
-            });
-        }
-
-        // --- Heart Beat Rhythm Progress Bar Renderer (Preview & Video Export) ---
-        function drawHeartShape(ctx, cx, cy, size, fill, stroke) {
-            ctx.save();
-            ctx.beginPath();
-            const topY = cy - size * 0.32;
-            ctx.moveTo(cx, cy + size * 0.58);
-            ctx.bezierCurveTo(cx - size * 0.85, cy + size * 0.05, cx - size * 0.85, topY - size * 0.48, cx, topY + size * 0.08);
-            ctx.bezierCurveTo(cx + size * 0.85, topY - size * 0.48, cx + size * 0.85, cy + size * 0.05, cx, cy + size * 0.58);
-            ctx.closePath();
-            ctx.fillStyle = fill;
-            ctx.fill();
-            if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = Math.max(1, size * 0.08); ctx.stroke(); }
-            ctx.restore();
-        }
-
-        function drawHeartBeatProgressBar(ctx, width, barTopY, barHeight, curTime) {
-            ctx.save();
-            const midX = width / 2, midY = barTopY + barHeight * 0.46;
-            const scale = barHeight / 36;
-
-            const bgGrad = ctx.createLinearGradient(0, barTopY, 0, barTopY + barHeight);
-            bgGrad.addColorStop(0, 'rgba(9, 9, 11, 0.12)');
-            bgGrad.addColorStop(0.35, 'rgba(9, 9, 11, 0.72)');
-            bgGrad.addColorStop(1, 'rgba(9, 9, 11, 0.94)');
-            ctx.fillStyle = bgGrad;
-            ctx.fillRect(0, barTopY, width, barHeight);
-
-            const songPct = state.duration > 0 ? Math.max(0, Math.min(1, curTime / state.duration)) : 0;
-            const pBarH = Math.max(2, 3 * scale);
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
-            ctx.fillRect(0, barTopY + barHeight - pBarH, width, pBarH);
-            const pGrad = ctx.createLinearGradient(0, 0, width * Math.max(0.01, songPct), 0);
-            pGrad.addColorStop(0, '#ec4899');
-            pGrad.addColorStop(1, '#f43f5e');
-            ctx.fillStyle = pGrad;
-            ctx.fillRect(0, barTopY + barHeight - pBarH, width * songPct, pBarH);
-
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
-            ctx.lineWidth = Math.max(1.5, 2 * scale);
-            ctx.beginPath(); ctx.moveTo(10 * scale, midY); ctx.lineTo(width - 10 * scale, midY); ctx.stroke();
-
-            const railGrad = ctx.createLinearGradient(0, 0, midX, 0);
-            railGrad.addColorStop(0, 'rgba(236, 72, 153, 0.2)');
-            railGrad.addColorStop(1, 'rgba(244, 63, 94, 0.95)');
-            ctx.strokeStyle = railGrad;
-            ctx.lineWidth = Math.max(2, 3 * scale);
-            ctx.beginPath(); ctx.moveTo(10 * scale, midY); ctx.lineTo(midX, midY); ctx.stroke();
-
-            let nearestDist = Infinity;
-            for (let i = 0; i < state.pins.length; i++) {
-                const d = Math.abs(state.pins[i] - curTime);
-                if (d < nearestDist) nearestDist = d;
-            }
-            const hitPulse = nearestDist < 0.14 ? (1 - nearestDist / 0.14) : 0;
-
-            ctx.save();
-            ctx.strokeStyle = hitPulse > 0.1 ? `rgba(255, 255, 255, ${0.75 + hitPulse * 0.25})` : 'rgba(244, 63, 94, 0.95)';
-            ctx.lineWidth = Math.max(2, (2.2 + hitPulse * 1.6) * scale);
-            if (hitPulse > 0.1) { ctx.shadowColor = '#f43f5e'; ctx.shadowBlur = 12 * scale; }
-            ctx.beginPath(); ctx.moveTo(midX, barTopY + 3 * scale); ctx.lineTo(midX, barTopY + barHeight - pBarH - 2 * scale); ctx.stroke();
-            ctx.restore();
-
-            const pxPerSecBar = 135 * scale;
-            const visibleSec = (width * 0.55) / pxPerSecBar;
-
-            for (let i = 0; i < state.pins.length; i++) {
-                const pt = state.pins[i];
-                const dt = pt - curTime;
-                if (Math.abs(dt) > visibleSec) continue;
-
-                const hx = midX + dt * pxPerSecBar;
-                const proximity = Math.max(0, 1 - Math.abs(dt) / 0.16);
-                const isPassed = dt < -0.02;
-                const tag = state.pinLabels[pt.toFixed(3)];
-
-                const baseSize = (tag === 'S' || tag === 'C' || tag === 'V' ? 14 : 15.5) * scale;
-                const hSize = baseSize * (1 + proximity * 0.45);
-
-                ctx.save();
-                ctx.globalAlpha = isPassed ? Math.max(0.28, 0.85 + dt * 0.35) : 1.0;
-                if (proximity > 0.15) {
-                    ctx.shadowColor = tag === 'V' ? '#e879f9' : (tag === 'C' ? '#10b981' : (tag === 'S' ? '#fbbf24' : '#f43f5e'));
-                    ctx.shadowBlur = (10 + proximity * 10) * scale;
-                }
-                const fillCol = proximity > 0.35
-                    ? '#ffffff'
-                    : (tag === 'V' ? '#d946ef' : (tag === 'C' ? '#10b981' : (tag === 'S' ? '#fbbf24' : (isPassed ? '#be185d' : '#f43f5e'))));
-                const strokeCol = proximity > 0.2 ? '#f43f5e' : 'rgba(255,255,255,0.7)';
-                drawHeartShape(ctx, hx, midY, hSize, fillCol, strokeCol);
-                ctx.restore();
-            }
-
-            if (hitPulse > 0.05) {
-                ctx.save();
-                ctx.strokeStyle = `rgba(255, 228, 230, ${hitPulse * 0.85})`;
-                ctx.lineWidth = 1.5 * scale;
-                ctx.beginPath();
-                ctx.arc(midX, midY, (9 + (1 - hitPulse) * 12) * scale, 0, Math.PI * 2);
-                ctx.stroke();
-                ctx.restore();
-            }
-
-            ctx.restore();
-        }
-
-        // --- Soft Glow & Stage Renderer ---
-        function setGlowColor(hex) { $('glowFrameColor').value = hex; renderPreviewFrame(); }
-        function hexToRgb(hex) {
-            const c = (hex || '#ec4899').replace('#', '');
-            const n = parseInt(c.length === 3 ? c.split('').map(x => x + x).join('') : c, 16) || 0xec4899;
-            return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
-        }
-
-        function drawSoftInnerGlowToCanvas(ctx, cw, ch, alpha, rgb, spread) {
-            if (alpha <= 0.01) return;
-            ctx.save();
-
-            const scaleFactor = Math.min(cw, ch) / 360;
-            const edgeDepth = Math.max(24, spread * 1.8 * scaleFactor);
-            const rLight = Math.min(255, rgb.r + 45);
-            const gLight = Math.min(255, rgb.g + 45);
-            const bLight = Math.min(255, rgb.b + 45);
-
-            ctx.globalCompositeOperation = 'screen';
-
-            const topG = ctx.createLinearGradient(0, 0, 0, edgeDepth);
-            topG.addColorStop(0, `rgba(${rgb.r},${rgb.g},${rgb.b},${0.92 * alpha})`);
-            topG.addColorStop(0.45, `rgba(${rLight},${gLight},${bLight},${0.42 * alpha})`);
-            topG.addColorStop(1, `rgba(${rgb.r},${rgb.g},${rgb.b},0)`);
-            ctx.fillStyle = topG;
-            ctx.fillRect(0, 0, cw, edgeDepth);
-
-            const botG = ctx.createLinearGradient(0, ch, 0, ch - edgeDepth);
-            botG.addColorStop(0, `rgba(${rgb.r},${rgb.g},${rgb.b},${0.92 * alpha})`);
-            botG.addColorStop(0.45, `rgba(${rLight},${gLight},${bLight},${0.42 * alpha})`);
-            botG.addColorStop(1, `rgba(${rgb.r},${rgb.g},${rgb.b},0)`);
-            ctx.fillStyle = botG;
-            ctx.fillRect(0, ch - edgeDepth, cw, edgeDepth);
-
-            const leftG = ctx.createLinearGradient(0, 0, edgeDepth, 0);
-            leftG.addColorStop(0, `rgba(${rgb.r},${rgb.g},${rgb.b},${0.92 * alpha})`);
-            leftG.addColorStop(0.45, `rgba(${rLight},${gLight},${bLight},${0.42 * alpha})`);
-            leftG.addColorStop(1, `rgba(${rgb.r},${rgb.g},${rgb.b},0)`);
-            ctx.fillStyle = leftG;
-            ctx.fillRect(0, 0, edgeDepth, ch);
-
-            const rightG = ctx.createLinearGradient(cw, 0, cw - edgeDepth, 0);
-            rightG.addColorStop(0, `rgba(${rgb.r},${rgb.g},${rgb.b},${0.92 * alpha})`);
-            rightG.addColorStop(0.45, `rgba(${rLight},${gLight},${bLight},${0.42 * alpha})`);
-            rightG.addColorStop(1, `rgba(${rgb.r},${rgb.g},${rgb.b},0)`);
-            ctx.fillStyle = rightG;
-            ctx.fillRect(cw - edgeDepth, 0, edgeDepth, ch);
-
-            ctx.strokeStyle = `rgba(${rLight},${gLight},${bLight},${0.75 * alpha})`;
-            ctx.lineWidth = Math.max(2, 3 * scaleFactor);
-            ctx.strokeRect(ctx.lineWidth / 2, ctx.lineWidth / 2, cw - ctx.lineWidth, ch - ctx.lineWidth);
-
-            ctx.restore();
-        }
-
-        function renderPreviewFrame() {
-            if (!state.audioLoaded) return;
-            const cur = getCurrentAudioTime(), slotIdx = getCurrentSlotIndex();
-            $('currentSlotDisplay').innerText = `${slotIdx + 1} / ${Math.max(1, state.pins.length - 1)}`;
-            $('currentTimeDisplay').innerText = formatTime(cur);
-
-            const heartBarOn = $('heartBeatBarToggle').checked;
-            if (!state.isRecordingExport) {
-                const hbW = stageHeartBarCanvas.width / devicePixelRatio, hbH = stageHeartBarCanvas.height / devicePixelRatio;
-                stageHeartCtx.clearRect(0, 0, hbW, hbH);
-                if (heartBarOn && hbW > 0 && hbH > 0) drawHeartBeatProgressBar(stageHeartCtx, hbW, 0, hbH, cur);
-            }
-
-            const videoId = state.slotAssignments[slotIdx], videoObj = state.videos.find(v => v.id === videoId);
-            const flashOverlay = $('flashOverlay'), glowOverlay = $('glowFrameOverlay'), badge = $('stretchRatioBadge');
-            flashOverlay.style.opacity = glowOverlay.style.opacity = '0';
-
-            const glowOn = $('glowFrameToggle').checked, rgb = hexToRgb($('glowFrameColor').value);
-            const baseInt = (parseFloat($('glowIntensity').value) || 85) / 100, spread = parseFloat($('glowSpread').value) || 32;
-
-            if (!videoObj) {
-                activeStageVideo.pause(); activeStageVideo.classList.add('opacity-0'); badge.classList.add('hidden');
-                state.activeVideoId = null; state.activeSlotIdx = state.activeSubCycleIdx = -1; state.hasValidCachedFrame = false;
-                noClipMessage.classList.remove('hidden'); noClipMessage.firstElementChild.innerText = `ช่องที่ ${slotIdx + 1} (ยังไม่ได้ใส่คลิปวิดีโอ)`;
-                if (state.isRecordingExport) {
-                    const cw = previewCanvas.width, ch = previewCanvas.height;
-                    prevCtx.fillStyle = '#000'; prevCtx.fillRect(0, 0, cw, ch);
-                    if (glowOn) drawSoftInnerGlowToCanvas(prevCtx, cw, ch, baseInt * 0.65, rgb, spread);
-                    if (heartBarOn) drawHeartBeatProgressBar(prevCtx, cw, ch - 46, 46, cur);
-                }
-                return;
-            }
-            if ((videoObj.recoverAttempts || 0) > 4) { noClipMessage.classList.remove('hidden'); noClipMessage.firstElementChild.innerText = '⚠️ วิดีโอนี้มือถือไม่รองรับ (แนะนำแปลงเป็น MP4 H.264)'; return; }
-
-            noClipMessage.classList.add('hidden');
-            if (!state.isRecordingExport) activeStageVideo.classList.remove('opacity-0');
-
-            const slotStart = state.pins[slotIdx], slotEnd = state.pins[slotIdx + 1] || state.duration;
-            const elapsed = Math.max(0, cur - slotStart), slotLen = Math.max(0.08, slotEnd - slotStart);
-
-            if (state.activeVideoId !== videoId) {
-                state.activeVideoId = videoId; state.pendingSeekTime = null; activeStageVideo.src = videoObj.url;
-                state.isPlaying ? activeStageVideo.play().catch(() => {}) : activeStageVideo.play().then(() => { if (!state.isPlaying) activeStageVideo.pause(); }).catch(() => {});
-            }
-
-            const isOver2s = slotLen > 2.0, cycleSpan = isOver2s ? 2.0 : slotLen;
-            const subCycleIdx = isOver2s ? Math.floor(elapsed / 2.0) : 0, cycleElapsed = isOver2s ? (elapsed % 2.0) : elapsed;
-            const fitClip = $('fitClipToSlotToggle').checked;
-            const rawDur = isFinite(activeStageVideo.duration) && activeStageVideo.duration > 0 ? activeStageVideo.duration : (videoObj.duration || 0);
-
-            let stretch = 1.0, mappedT = cycleElapsed;
-            if (fitClip && rawDur > 0.05) {
-                activeStageVideo.loop = false; stretch = rawDur / cycleSpan;
-                mappedT = Math.min(0.995, Math.max(0, cycleElapsed / cycleSpan)) * rawDur;
-                badge.classList.remove('hidden'); badge.innerText = isOver2s ? `🔁2s (${stretch.toFixed(2)}x)` : `${stretch.toFixed(2)}x`;
-            } else if (rawDur > 0.05) {
-                activeStageVideo.loop = true; mappedT = cycleElapsed % rawDur;
-                badge.classList.toggle('hidden', !isOver2s); if (isOver2s) badge.innerText = '🔁2s';
-            } else badge.classList.add('hidden');
-
-            if (state.activeSlotIdx !== slotIdx || state.activeSubCycleIdx !== subCycleIdx) {
-                state.activeSlotIdx = slotIdx; state.activeSubCycleIdx = subCycleIdx;
-                if (activeStageVideo.readyState >= 1) safeSeekVideo(activeStageVideo, mappedT);
-            }
-
-            if (state.isPlaying) {
-                const effRate = Math.max(0.15, Math.min(8.0, state.speed * stretch));
-                if (Math.abs((activeStageVideo.playbackRate || 1) - effRate) > 0.02) try { activeStageVideo.playbackRate = effRate; } catch (e) {}
-                if (activeStageVideo.paused && activeStageVideo.readyState >= 2) activeStageVideo.play().catch(() => {});
-                if (fitClip && rawDur > 0.05 && activeStageVideo.readyState >= 2 && Math.abs((activeStageVideo.currentTime || 0) - mappedT) > Math.max(0.12, rawDur * 0.08)) safeSeekVideo(activeStageVideo, mappedT);
-            } else {
-                if (!activeStageVideo.paused) activeStageVideo.pause();
-                if (activeStageVideo.readyState >= 1 && rawDur > 0.05 && Math.abs((activeStageVideo.currentTime || 0) - mappedT) > 0.06) safeSeekVideo(activeStageVideo, mappedT);
-            }
-
-            const style = $('transitionStyle').value, maxZ = (parseFloat($('zoomPercent').value) || 120) / 100;
-            const zoomDur = parseFloat($('zoomDuration').value) || 0.4, fadeDur = parseFloat($('fadeDuration').value) || 0;
-            const prog = Math.min(1, cycleElapsed / zoomDur), easeOut = 1 - Math.pow(1 - prog, 3);
-            let scale = 1, rot = 0, ox = 0, oy = 0, flashA = 0;
-
-            if (style === 'zoomOut') scale = maxZ - (maxZ - 1) * easeOut;
-            else if (style === 'zoomIn') scale = 1 + (maxZ - 1) * easeOut;
-            else if (style === 'beatBounce') scale = 1 + (maxZ - 1) * Math.sin(prog * Math.PI);
-            else if (style === 'bassShake') {
-                const k = (1 - prog) * 14;
-                ox = Math.sin(cycleElapsed * 55) * k;
-                oy = Math.cos(cycleElapsed * 47) * k;
-                scale = 1 + (maxZ - 1) * (1 - easeOut) * 0.4;
-            }
-            else if (style === 'whiteFlash') { scale = maxZ - (maxZ - 1) * easeOut; flashA = Math.max(0, (1 - prog * 2) * 0.75); if (!state.isRecordingExport) flashOverlay.style.opacity = flashA; }
-            else if (style === 'tiltZoom') { scale = maxZ - (maxZ - 1) * easeOut; rot = (1 - easeOut) * 5 * ((slotIdx + subCycleIdx) % 2 === 0 ? 1 : -1); }
-            else if (style === 'whipZoom') scale = 1 + (maxZ * 1.4 - 1) * (1 - Math.pow(1 - prog, 5));
-            else if (style === 'slowCreep') scale = 1 + (maxZ - 1) * (cycleElapsed / cycleSpan);
-
-            const glowAlpha = glowOn ? baseInt * Math.max(0.35, 1 - prog * 0.62) : 0;
-
-            if (!state.isRecordingExport) {
-                if (glowOn) {
-                    glowOverlay.style.background = `radial-gradient(circle at center, rgba(255,255,255,0) 52%, rgba(${Math.min(255, rgb.r + 40)},${Math.min(255, rgb.g + 40)},${Math.min(255, rgb.b + 40)},0.35) 86%, rgba(${rgb.r},${rgb.g},${rgb.b},0.72) 100%)`;
-                    glowOverlay.style.boxShadow = `inset 0 0 ${spread}px rgba(${rgb.r},${rgb.g},${rgb.b},0.92), inset 0 0 ${Math.round(spread * 1.8)}px rgba(${rgb.r},${rgb.g},${rgb.b},0.45)`;
-                    glowOverlay.style.opacity = glowAlpha;
-                }
-                activeStageVideo.style.transform = `translate3d(${ox}px,${oy}px,0) rotate(${rot}deg) scale(${scale})`;
-            } else {
-                const cw = previewCanvas.width, ch = previewCanvas.height;
-                if (activeStageVideo.readyState >= 2 && !activeStageVideo.seeking && activeStageVideo.videoWidth > 0) {
-                    lastFrameCtx.fillStyle = '#000'; lastFrameCtx.fillRect(0, 0, cw, ch);
-                    const vr = activeStageVideo.videoWidth / activeStageVideo.videoHeight, cr = cw / ch;
-                    const dw = vr > cr ? cw : ch * vr, dh = vr > cr ? cw / vr : ch;
-                    lastFrameCtx.drawImage(activeStageVideo, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
-                    state.hasValidCachedFrame = true;
-                }
-                if (state.hasValidCachedFrame) {
-                    const fadeA = (fadeDur > 0 && cycleElapsed < fadeDur && (slotIdx > 0 || subCycleIdx > 0)) ? Math.min(1, cycleElapsed / fadeDur) : 1;
-                    if (fadeA >= 0.99) { prevCtx.fillStyle = '#000'; prevCtx.fillRect(0, 0, cw, ch); }
-                    prevCtx.save(); prevCtx.globalAlpha = fadeA; prevCtx.translate(cw / 2 + ox, ch / 2 + oy); prevCtx.rotate(rot * Math.PI / 180); prevCtx.scale(scale, scale);
-                    prevCtx.drawImage(lastFrameCanvas, -cw / 2, -ch / 2, cw, ch); prevCtx.restore();
-                } else {
-                    prevCtx.fillStyle = '#000'; prevCtx.fillRect(0, 0, cw, ch);
-                }
-                if (glowOn) drawSoftInnerGlowToCanvas(prevCtx, cw, ch, glowAlpha, rgb, spread);
-                if (flashA > 0) { prevCtx.fillStyle = `rgba(255,255,255,${flashA})`; prevCtx.fillRect(0, 0, cw, ch); }
-                if (heartBarOn) drawHeartBeatProgressBar(prevCtx, cw, ch - 46, 46, cur);
-                $('recordingText').innerText = `กำลัง Render วิดีโอ... ${Math.min(100, Math.round(cur / state.duration * 100))}%`;
-            }
-        }
-
-        function mainLoop() {
-            if (state.isPlaying) {
-                if (!state.isRecordingExport) drawWaveform();
-                renderPreviewFrame();
-            }
-            requestAnimationFrame(mainLoop);
-        }
-
-        // --- Project & Export ---
-        function toggleModal(show) { $('projectModal').classList.toggle('hidden', !show); }
-
-        function saveProjectJSON() {
-            const data = {
-                version: 'v7.5-mobile', bpm: state.bpm, gridRatio: state.gridRatio, pins: state.pins, pinLabels: state.pinLabels, slotAssignments: state.slotAssignments,
-                fitClipToSlot: $('fitClipToSlotToggle').checked,
-                drumFFT: {
-                    mode: state.drumTargetMode,
-                    kickSensitivity: $('kickSensitivity').value,
-                    snareSensitivity: $('snareSensitivity').value,
-                    clapSensitivity: $('clapSensitivity').value,
-                    vocalSensitivity: $('vocalSensitivity').value,
-                    filterSubBass: $('filterSubBassToggle').checked,
-                    filterFastRap: $('filterFastRapToggle').checked,
-                    minGap: $('drumMinGap').value
-                },
-                fx: { style: $('transitionStyle').value, heartBeatBar: $('heartBeatBarToggle').checked, glowEnabled: $('glowFrameToggle').checked, glowColor: $('glowFrameColor').value, glowIntensity: $('glowIntensity').value, glowSpread: $('glowSpread').value, zoom: $('zoomPercent').value, zoomDur: $('zoomDuration').value, fadeDur: $('fadeDuration').value }
-            };
-            const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-            Object.assign(document.createElement('a'), { href: url, download: `rhythm-project-${Date.now()}.json` }).click();
-            setTimeout(() => URL.revokeObjectURL(url), 5000);
-            toggleModal(false); showToast('💾 บันทึกโปรเจกต์แล้ว');
-        }
-
-        $('loadJsonInput').addEventListener('change', async e => {
-            const file = e.target.files[0]; if (!file) return;
-            try {
-                const d = JSON.parse(await file.text());
-                if (d.bpm) $('bpmInput').value = state.bpm = d.bpm;
-                if (d.gridRatio) setGrid(d.gridRatio);
-                if (d.pins) state.pins = d.pins;
-                if (d.pinLabels) state.pinLabels = d.pinLabels;
-                if (d.slotAssignments) state.slotAssignments = d.slotAssignments;
-                if (d.fitClipToSlot !== undefined) $('fitClipToSlotToggle').checked = d.fitClipToSlot;
-                if (d.drumFFT) {
-                    if (d.drumFFT.mode) setDrumTargetMode(d.drumFFT.mode);
-                    if (d.drumFFT.kickSensitivity !== undefined) { $('kickSensitivity').value = d.drumFFT.kickSensitivity; $('kickSensDisplay').innerText = d.drumFFT.kickSensitivity + '%'; }
-                    if (d.drumFFT.snareSensitivity !== undefined) { $('snareSensitivity').value = d.drumFFT.snareSensitivity; $('snareSensDisplay').innerText = d.drumFFT.snareSensitivity + '%'; }
-                    if (d.drumFFT.clapSensitivity !== undefined) { $('clapSensitivity').value = d.drumFFT.clapSensitivity; $('clapSensDisplay').innerText = d.drumFFT.clapSensitivity + '%'; }
-                    if (d.drumFFT.vocalSensitivity !== undefined) { $('vocalSensitivity').value = d.drumFFT.vocalSensitivity; $('vocalSensDisplay').innerText = d.drumFFT.vocalSensitivity + '%'; }
-                    if (d.drumFFT.filterSubBass !== undefined) $('filterSubBassToggle').checked = d.drumFFT.filterSubBass;
-                    if (d.drumFFT.filterFastRap !== undefined) $('filterFastRapToggle').checked = d.drumFFT.filterFastRap;
-                    if (d.drumFFT.minGap) { $('drumMinGap').value = d.drumFFT.minGap; $('minGapDisplay').innerText = parseFloat(d.drumFFT.minGap).toFixed(2) + ' วิ'; }
-                }
-                if (d.fx) {
-                    $('transitionStyle').value = d.fx.style || 'zoomOut';
-                    if (d.fx.heartBeatBar !== undefined) $('heartBeatBarToggle').checked = d.fx.heartBeatBar;
-                    if (d.fx.glowEnabled !== undefined) $('glowFrameToggle').checked = d.fx.glowEnabled;
-                    if (d.fx.glowColor) setGlowColor(d.fx.glowColor);
-                    if (d.fx.glowIntensity !== undefined) { $('glowIntensity').value = d.fx.glowIntensity; $('glowIntensityDisplay').innerText = d.fx.glowIntensity + '%'; }
-                    if (d.fx.glowSpread !== undefined) { $('glowSpread').value = d.fx.glowSpread; $('glowSpreadDisplay').innerText = d.fx.glowSpread + 'px'; }
-                    $('zoomPercent').value = d.fx.zoom || 120; $('zoomValDisplay').innerText = (d.fx.zoom || 120) + '%';
-                    $('zoomDuration').value = d.fx.zoomDur || 0.4; $('fadeDuration').value = d.fx.fadeDur || 0.25;
-                }
-                state.activeSlotIdx = state.activeSubCycleIdx = -1; drawWaveform(); renderPreviewFrame(); toggleModal(false); showToast('📂 โหลดโปรเจกต์สำเร็จ!');
-            } catch (err) { showToast('❌ ไฟล์ไม่ถูกต้อง'); }
-        });
-
-        function stopExportEarly() {
-            if (state.activeRecorder?.state === 'recording') state.activeRecorder.stop();
-            if (state.isPlaying) togglePlay();
-        }
-
-        function setExportStageMode(active) {
-            if (active) {
-                activeStageVideo.classList.add('opacity-0');
-                stageHeartBarCanvas.classList.add('hidden');
-                previewCanvas.classList.remove('hidden');
-            } else {
-                previewCanvas.classList.add('hidden');
-                stageHeartBarCanvas.classList.remove('hidden');
-                if (state.activeVideoId) activeStageVideo.classList.remove('opacity-0');
-            }
-        }
-
-        async function exportVideoWebM() {
-            if (!state.audioLoaded) return showToast('กรุณาเลือกไฟล์เพลงก่อน');
-            if (typeof MediaRecorder === 'undefined' || !previewCanvas.captureStream) return showToast('❌ เบราว์เซอร์นี้ไม่รองรับการบันทึกวิดีโอ');
-
-            if (state.lastRenderedUrl) {
-                try { URL.revokeObjectURL(state.lastRenderedUrl); } catch (e) {}
-                state.lastRenderedUrl = '';
-                $('renderedPreviewPlayer').removeAttribute('src');
-                $('renderedPreviewPlayer').load();
-            }
-
-            toggleModal(false);
-            $('renderedResultBox').classList.add('hidden');
-            $('recordingBanner').classList.remove('hidden');
-
-            if (state.speed !== 1.0) setSpeed(1.0);
-            if (state.isPlaying) togglePlay();
-
-            ensureAudioRouting();
-            updateExportCanvasSize();
-            setCurrentAudioTime(0);
-            state.hasValidCachedFrame = false;
-
-            const cw = previewCanvas.width, ch = previewCanvas.height;
-            prevCtx.fillStyle = '#000'; prevCtx.fillRect(0, 0, cw, ch);
-
-            const firstVid = state.videos.find(v => v.id === state.slotAssignments[0]);
-            if (firstVid) {
-                state.activeVideoId = firstVid.id; state.activeSlotIdx = state.activeSubCycleIdx = 0; activeStageVideo.src = firstVid.url;
-                await new Promise(res => { if (activeStageVideo.readyState >= 2) return res(); activeStageVideo.addEventListener('loadeddata', res, { once: true }); setTimeout(res, 800); });
-                if (activeStageVideo.readyState >= 2 && activeStageVideo.videoWidth > 0) {
-                    const vr = activeStageVideo.videoWidth / activeStageVideo.videoHeight, cr = cw / ch;
-                    const dw = vr > cr ? cw : ch * vr, dh = vr > cr ? cw / vr : ch;
-                    lastFrameCtx.drawImage(activeStageVideo, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
-                    prevCtx.drawImage(lastFrameCanvas, 0, 0, cw, ch); state.hasValidCachedFrame = true;
-                }
-            }
-            if ($('glowFrameToggle').checked) {
-                const initRgb = hexToRgb($('glowFrameColor').value);
-                const initInt = (parseFloat($('glowIntensity').value) || 85) / 100;
-                const initSpread = parseFloat($('glowSpread').value) || 32;
-                drawSoftInnerGlowToCanvas(prevCtx, cw, ch, initInt, initRgb, initSpread);
-            }
-            if ($('heartBeatBarToggle').checked) drawHeartBeatProgressBar(prevCtx, cw, ch - 46, 46, 0);
-
-            const canvasStream = previewCanvas.captureStream(24);
-            const videoTracks = canvasStream.getVideoTracks();
-            const audioTracks = state.audioStreamDest?.stream.getAudioTracks() || [];
-            audioTracks.forEach(t => { t.enabled = true; });
-
-            const combinedStream = new MediaStream();
-            videoTracks.forEach(t => combinedStream.addTrack(t));
-            audioTracks.forEach(t => combinedStream.addTrack(t));
-
-            const candidateMimes = [
-                'video/webm;codecs=vp8,opus',
-                'video/webm;codecs=vp9,opus',
-                'video/mp4;codecs=avc1,mp4a.40.2',
-                'video/mp4',
-                'video/webm'
-            ];
-            const supportedMime = candidateMimes.find(t => MediaRecorder.isTypeSupported?.(t)) || '';
-
-            const recOptions = { videoBitsPerSecond: 2200000, audioBitsPerSecond: 128000 };
-            if (supportedMime) recOptions.mimeType = supportedMime;
-
-            let recorder;
-            try {
-                recorder = new MediaRecorder(combinedStream, recOptions);
-            } catch (e) {
-                try {
-                    recorder = supportedMime ? new MediaRecorder(combinedStream, { mimeType: supportedMime }) : new MediaRecorder(combinedStream);
-                } catch (e2) {
-                    try {
-                        recorder = new MediaRecorder(new MediaStream(videoTracks));
-                        showToast('⚠️ อุปกรณ์นี้รองรับเฉพาะการบันทึกภาพ (ไม่มีเสียง)');
-                    } catch (e3) {
-                        $('recordingBanner').classList.add('hidden');
-                        return showToast('❌ ไม่สามารถบันทึกวิดีโอบนอุปกรณ์นี้ได้');
-                    }
-                }
-            }
-
-            state.activeRecorder = recorder;
-            state.isRecordingExport = true;
-            setExportStageMode(true);
-
-            let chunks = [];
-            recorder.ondataavailable = e => { if (e.data?.size > 0) chunks.push(e.data); };
-            recorder.onstop = () => {
-                state.isRecordingExport = false;
-                state.activeRecorder = null;
-                setExportStageMode(false);
-                $('recordingBanner').classList.add('hidden');
-
-                videoTracks.forEach(t => t.stop());
-
-                if (!chunks.length) return showToast('❌ ไม่มีข้อมูลเฟรมถูกบันทึก');
-                const outType = recorder.mimeType || supportedMime || 'video/webm';
-                const finalBlob = new Blob(chunks, { type: outType });
-                chunks = [];
-
-                const outUrl = URL.createObjectURL(finalBlob);
-                state.lastRenderedUrl = outUrl;
-                $('renderedPreviewPlayer').src = outUrl;
-                $('renderedDownloadLink').href = outUrl;
-                $('renderedDownloadLink').download = `rhythm-sync-${Date.now()}.${outType.includes('mp4') ? 'mp4' : 'webm'}`;
-                $('renderedResultBox').classList.remove('hidden');
-                toggleModal(true);
-                showToast('✅ Render เสร็จแล้ว!');
-            };
-
-            togglePlay();
-            await new Promise(r => setTimeout(r, 60));
-            recorder.start(1000);
-
-            const timer = setInterval(() => {
-                if (!state.isRecordingExport) return clearInterval(timer);
-                if (!state.isPlaying || getCurrentAudioTime() >= state.duration - 0.05) {
-                    clearInterval(timer);
-                    if (recorder.state === 'recording') recorder.stop();
-                }
-            }, 200);
-        }
-
-        function exportStandaloneHTML() {
-            const url = URL.createObjectURL(new Blob([document.documentElement.outerHTML], { type: 'text/html' }));
-            Object.assign(document.createElement('a'), { href: url, download: 'rhythm-sync-studio-mobile.html' }).click();
-            setTimeout(() => URL.revokeObjectURL(url), 5000);
-            toggleModal(false); showToast('⬇ ส่งออกไฟล์ HTML เรียบร้อย');
-        }
-
-        function formatTime(sec) {
-            if (!sec || isNaN(sec)) return '00:00.0';
-            return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}.${Math.floor((sec % 1) * 10)}`;
-        }
-    </script>
+      }
+    }
+  }
+
+  // --- Rapid-Speech Burst Limiter for Short Chant (V) ---
+  // Filter out V candidates if more than `maxSyllablesPer650ms` occur within 0.65s window
+  const vCandidates = candidates.filter(c => c.type === 'V').sort((a, b) => a.time - b.time);
+  const validVTimes = new Set();
+  const maxBurst = cfg.shortChant.maxSyllablesPer650ms;
+
+  for (let i = 0; i < vCandidates.length; i++) {
+    let countInWindow = 1;
+    for (let j = i - 1; j >= 0 && vCandidates[i].time - vCandidates[j].time <= 0.65; j--) countInWindow++;
+    for (let j = i + 1; j < vCandidates.length && vCandidates[j].time - vCandidates[i].time <= 0.65; j++) countInWindow++;
+    if (countInWindow <= maxBurst) {
+      validVTimes.add(vCandidates[i].time);
+    }
+  }
+
+  const filteredCandidates = candidates.filter(c => c.type !== 'V' || validVTimes.has(c.time));
+
+  // --- Global Greedy Non-Maximum Suppression (NMS) ---
+  // Sort by Relative Strength descending; strongest transient wins within `minGapSec`
+  filteredCandidates.sort((a, b) => b.strength - a.strength);
+
+  const selected = [];
+  const minGap = cfg.global.minGapSec;
+
+  for (let i = 0; i < filteredCandidates.length; i++) {
+    const cand = filteredCandidates[i];
+    // Skip if user explicitly deleted this timestamp
+    const isDeleted = Array.from(state.deletedAutoTimes).some(dt => Math.abs(dt - cand.time) < 0.02);
+    if (isDeleted) continue;
+
+    let suppressed = false;
+    for (let j = 0; j < selected.length; j++) {
+      if (Math.abs(selected[j].time - cand.time) < minGap) {
+        suppressed = true;
+        break;
+      }
+    }
+    if (!suppressed) {
+      selected.push(cand);
+    }
+  }
+
+  selected.sort((a, b) => a.time - b.time);
+  state.autoPins = selected;
+
+  updateStatsAndStatsUI();
+  renderCanvas();
+}
+
+function getAllActivePins() {
+  const combined = [...state.autoPins, ...state.manualPins];
+  combined.sort((a, b) => a.time - b.time);
+  return combined;
+}
+
+function updateStatsAndStatsUI() {
+  const pins = getAllActivePins();
+  let k = 0, s = 0, c = 0, v = 0;
+  for (const p of pins) {
+    if (p.type === 'K') k++;
+    else if (p.type === 'S') s++;
+    else if (p.type === 'C') c++;
+    else if (p.type === 'V') v++;
+  }
+
+  document.getElementById('countK').textContent = k;
+  document.getElementById('countS').textContent = s;
+  document.getElementById('countC').textContent = c;
+  document.getElementById('countV').textContent = v;
+  document.getElementById('countTotal').textContent = pins.length;
+
+  let avgGap = 0;
+  if (pins.length > 1) {
+    let totalDiff = 0;
+    for (let i = 1; i < pins.length; i++) {
+      totalDiff += pins[i].time - pins[i - 1].time;
+    }
+    avgGap = totalDiff / (pins.length - 1);
+  }
+  document.getElementById('avgGapDisplay').textContent = avgGap.toFixed(2);
+
+  const hasManualEdits = state.manualPins.length > 0 || state.deletedAutoTimes.size > 0;
+  document.getElementById('resetManualEditsBtn').classList.toggle('hidden', !hasManualEdits);
+}
+
+function updateConfigLabels(cfg) {
+  document.getElementById('valMinGap').textContent = cfg.global.minGapSec.toFixed(2);
+
+  document.getElementById('valKLow').textContent = cfg.kick.lowHz;
+  document.getElementById('valKHigh').textContent = cfg.kick.highHz;
+  document.getElementById('valKSens').textContent = `${cfg.kick.sensitivity}%`;
+  document.getElementById('valKDecay').textContent = cfg.kick.subBassDecayRatio.toFixed(2);
+
+  document.getElementById('valSLow').textContent = cfg.snare.bodyLowHz;
+  document.getElementById('valSHigh').textContent = cfg.snare.wireHighHz;
+  document.getElementById('valSSens').textContent = `${cfg.snare.sensitivity}%`;
+  document.getElementById('valSFlat').textContent = cfg.snare.spectralFlatnessMin.toFixed(2);
+
+  document.getElementById('valCLow').textContent = cfg.clap.lowHz;
+  document.getElementById('valCHigh').textContent = cfg.clap.highHz;
+  document.getElementById('valCSens').textContent = `${cfg.clap.sensitivity}%`;
+  document.getElementById('valCSustain').textContent = cfg.clap.sustainCutoff.toFixed(2);
+
+  document.getElementById('valVLow').textContent = cfg.shortChant.vocalLowHz;
+  document.getElementById('valVHigh').textContent = cfg.shortChant.vocalHighHz;
+  document.getElementById('valVSens').textContent = `${cfg.shortChant.sensitivity}%`;
+  document.getElementById('valVBurst').textContent = `${cfg.shortChant.maxSyllablesPer650ms} พยางค์ / 0.65s`;
+
+  document.getElementById('jsonPreviewBox').textContent = JSON.stringify(cfg, null, 2);
+}
+
+// Attach Real-Time Listeners to all Sliders & Checkboxes
+document.querySelectorAll('input[type="range"], input[type="checkbox"]').forEach(el => {
+  if (el.id !== 'audioFileInput') {
+    el.addEventListener('input', runAnalysis);
+  }
+});
+
+// --- Audio Playback & Metronome Click Synthesizer ---
+let sourceNode = null;
+let animFrameId = null;
+
+function getCurrentPlaybackTime() {
+  if (!state.audioBuffer) return 0;
+  if (!state.isPlaying) return state.pauseOffset;
+  const elapsed = (state.audioCtx.currentTime - state.startTime) * state.playbackRate;
+  return Math.min(state.audioBuffer.duration, state.pauseOffset + elapsed);
+}
+
+function playMetronomeClick(type) {
+  if (!state.clickEnabled || !state.audioCtx) return;
+  const now = state.audioCtx.currentTime;
+  const osc = state.audioCtx.createOscillator();
+  const gain = state.audioCtx.createGain();
+
+  // Distinct crisp pitch per percussion/chant type
+  const freqMap = { K: 520, S: 980, C: 1350, V: 760 };
+  osc.type = type === 'K' ? 'triangle' : 'sine';
+  osc.frequency.setValueAtTime(freqMap[type] || 880, now);
+  osc.frequency.exponentialRampToValueAtTime(140, now + 0.032);
+
+  gain.gain.setValueAtTime(0.35, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+
+  osc.connect(gain);
+  gain.connect(state.audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + 0.036);
+}
+
+function startAudio() {
+  if (!state.audioBuffer || state.isPlaying) return;
+  if (state.audioCtx.state === 'suspended') state.audioCtx.resume();
+
+  if (state.pauseOffset >= state.audioBuffer.duration - 0.02) {
+    state.pauseOffset = 0;
+  }
+
+  sourceNode = state.audioCtx.createBufferSource();
+  sourceNode.buffer = state.audioBuffer;
+  sourceNode.playbackRate.value = state.playbackRate;
+  sourceNode.connect(state.audioCtx.destination);
+
+  state.startTime = state.audioCtx.currentTime;
+  sourceNode.start(0, state.pauseOffset);
+  state.isPlaying = true;
+  state.lastTriggeredPinIndex = -1;
+
+  document.getElementById('playIcon').textContent = '⏸ หยุดชั่วคราว';
+  document.getElementById('playPauseBtn').classList.replace('bg-emerald-600', 'bg-amber-600');
+  document.getElementById('playPauseBtn').classList.replace('hover:bg-emerald-500', 'hover:bg-amber-500');
+
+  playbackLoop();
+}
+
+function pauseAudio() {
+  if (!state.isPlaying) return;
+  state.pauseOffset = getCurrentPlaybackTime();
+  if (sourceNode) {
+    try { sourceNode.stop(); } catch (e) {}
+    sourceNode.disconnect();
+    sourceNode = null;
+  }
+  state.isPlaying = false;
+  cancelAnimationFrame(animFrameId);
+
+  document.getElementById('playIcon').textContent = '▶ เล่น';
+  document.getElementById('playPauseBtn').classList.replace('bg-amber-600', 'bg-emerald-600');
+  document.getElementById('playPauseBtn').classList.replace('hover:bg-amber-500', 'hover:bg-emerald-500');
+  renderCanvas();
+}
+
+function stopAudio() {
+  pauseAudio();
+  state.pauseOffset = 0;
+  state.scrollOffset = 0;
+  document.getElementById('currentTimeText').textContent = '00:00.00';
+  renderCanvas();
+}
+
+let prevCheckTime = 0;
+function playbackLoop() {
+  if (!state.isPlaying) return;
+  const currTime = getCurrentPlaybackTime();
+  document.getElementById('currentTimeText').textContent = formatTime(currTime);
+
+  // Trigger Metronome Click if playhead crosses any pin
+  const pins = getAllActivePins();
+  for (let i = 0; i < pins.length; i++) {
+    const pt = pins[i].time;
+    if (pt >= prevCheckTime && pt < currTime && i !== state.lastTriggeredPinIndex) {
+      playMetronomeClick(pins[i].type);
+      state.lastTriggeredPinIndex = i;
+      break;
+    }
+  }
+  prevCheckTime = currTime;
+
+  // Auto-follow playhead when zoomed in
+  if (state.audioBuffer && state.zoom > 1.0) {
+    const visibleDur = state.audioBuffer.duration / state.zoom;
+    if (currTime > state.scrollOffset + visibleDur * 0.85 || currTime < state.scrollOffset) {
+      state.scrollOffset = Math.max(0, Math.min(state.audioBuffer.duration - visibleDur, currTime - visibleDur * 0.2));
+    }
+  }
+
+  renderCanvas();
+
+  if (currTime >= state.audioBuffer.duration) {
+    pauseAudio();
+    state.pauseOffset = 0;
+    return;
+  }
+
+  animFrameId = requestAnimationFrame(playbackLoop);
+}
+
+// Transport Buttons
+document.getElementById('playPauseBtn').addEventListener('click', () => {
+  if (state.isPlaying) pauseAudio();
+  else {
+    prevCheckTime = state.pauseOffset;
+    startAudio();
+  }
+});
+
+document.getElementById('stopBtn').addEventListener('click', stopAudio);
+
+// Speed Buttons
+document.querySelectorAll('.speed-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const newSpeed = parseFloat(btn.dataset.speed);
+    document.querySelectorAll('.speed-btn').forEach(b => {
+      b.classList.remove('bg-indigo-600', 'text-white');
+      b.classList.add('text-slate-400');
+    });
+    btn.classList.add('bg-indigo-600', 'text-white');
+    btn.classList.remove('text-slate-400');
+
+    const wasPlaying = state.isPlaying;
+    if (wasPlaying) pauseAudio();
+    state.playbackRate = newSpeed;
+    if (wasPlaying) {
+      prevCheckTime = state.pauseOffset;
+      startAudio();
+    }
+  });
+});
+
+// Click Toggle Button
+document.getElementById('clickToggleBtn').addEventListener('click', () => {
+  state.clickEnabled = !state.clickEnabled;
+  const txt = document.getElementById('clickStatusText');
+  const btn = document.getElementById('clickToggleBtn');
+  if (state.clickEnabled) {
+    txt.textContent = 'เปิด';
+    btn.className = 'bg-amber-500/20 border border-amber-500/50 text-amber-300 hover:bg-amber-500/30 px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1.5 transition';
+  } else {
+    txt.textContent = 'ปิด';
+    btn.className = 'bg-slate-800 border border-slate-700 text-slate-400 hover:bg-slate-700 px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1.5 transition';
+  }
+});
+
+// Zoom Controls
+function setZoom(newZoom) {
+  if (!state.audioBuffer) return;
+  const currPlayhead = getCurrentPlaybackTime();
+  state.zoom = Math.max(1.0, Math.min(20.0, newZoom));
+  document.getElementById('zoomLevelText').textContent = `${state.zoom.toFixed(1)}x`;
+
+  const visibleDur = state.audioBuffer.duration / state.zoom;
+  state.scrollOffset = Math.max(0, Math.min(state.audioBuffer.duration - visibleDur, currPlayhead - visibleDur * 0.5));
+  renderCanvas();
+}
+
+document.getElementById('zoomInBtn').addEventListener('click', () => setZoom(state.zoom * 1.5));
+document.getElementById('zoomOutBtn').addEventListener('click', () => setZoom(state.zoom / 1.5));
+
+// Reset Manual Edits
+document.getElementById('resetManualEditsBtn').addEventListener('click', () => {
+  state.manualPins = [];
+  state.deletedAutoTimes.clear();
+  runAnalysis();
+  showToast('🔄 รีเซ็ตหมุดที่แก้ไขเองกลับเป็นค่าอัตโนมัติแล้ว');
+});
+
+// Copy Config JSON Button
+document.getElementById('copyConfigBtn').addEventListener('click', () => {
+  const cfg = getTunerConfig();
+  const jsonStr = JSON.stringify(cfg, null, 2);
+  const ta = document.createElement('textarea');
+  ta.value = jsonStr;
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand('copy');
+  document.body.removeChild(ta);
+  showToast('✅ คัดลอก Config JSON ลงคลิปบอร์ดเรียบร้อยแล้ว!');
+});
+
+// --- Interactive Canvas Rendering & Mouse/Touch Events ---
+const PIN_COLORS = {
+  K: { main: '#38bdf8', bg: 'rgba(56, 189, 248, 0.22)', text: '#0f172a' }, // Sky
+  S: { main: '#facc15', bg: 'rgba(250, 204, 21, 0.22)', text: '#0f172a' }, // Yellow
+  C: { main: '#4ade80', bg: 'rgba(74, 222, 128, 0.22)', text: '#0f172a' }, // Green
+  V: { main: '#f472b6', bg: 'rgba(244, 114, 182, 0.22)', text: '#0f172a' } // Pink
+};
+
+let renderedBadges = []; // Store badge hitboxes for click-to-delete
+
+function renderCanvas() {
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  if (canvas.width !== rect.width * dpr || canvas.height !== rect.height * dpr) {
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+  }
+
+  ctx.save();
+  ctx.scale(dpr, dpr);
+  const w = rect.width;
+  const h = rect.height;
+
+  // Clear Background
+  ctx.fillStyle = '#020617';
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle Grid
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 1;
+  for (let y = 30; y < h; y += 30) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+  }
+
+  if (!state.audioBuffer) {
+    ctx.fillStyle = '#475569';
+    ctx.font = '14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('อัปโหลดไฟล์เพลง (MP3, WAV, M4A) หรือวิดีโอ (MP4) ด้านบนเพื่อแสดงคลื่นเสียงและหมุดจังหวะ', w / 2, h / 2);
+    ctx.restore();
+    return;
+  }
+
+  const totalDur = state.audioBuffer.duration;
+  const visibleDur = totalDur / state.zoom;
+  const startSec = state.scrollOffset;
+  const endSec = Math.min(totalDur, startSec + visibleDur);
+
+  const timeToX = (t) => ((t - startSec) / visibleDur) * w;
+
+  // Draw Time Ruler Markers
+  ctx.fillStyle = '#64748b';
+  ctx.font = '10px monospace';
+  ctx.textAlign = 'left';
+  const stepSec = visibleDur > 30 ? 5 : visibleDur > 10 ? 2 : visibleDur > 4 ? 1 : 0.5;
+  const firstTick = Math.ceil(startSec / stepSec) * stepSec;
+  for (let t = firstTick; t <= endSec; t += stepSec) {
+    const x = timeToX(t);
+    ctx.strokeStyle = '#1e293b';
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+    ctx.fillText(`${t.toFixed(1)}s`, x + 3, h - 6);
+  }
+
+  // Draw Waveform Peaks
+  const peaks = state.waveformPeaks;
+  const midY = h * 0.54;
+  const maxAmp = h * 0.36;
+
+  ctx.fillStyle = '#334155';
+  const startBucket = Math.floor((startSec / totalDur) * peaks.length);
+  const endBucket = Math.min(peaks.length - 1, Math.ceil((endSec / totalDur) * peaks.length));
+  const bucketsVisible = Math.max(1, endBucket - startBucket);
+  const barWidth = Math.max(1.2, w / bucketsVisible);
+
+  for (let i = startBucket; i <= endBucket; i++) {
+    const t = (i / peaks.length) * totalDur;
+    const x = timeToX(t);
+    const amp = peaks[i] * maxAmp;
+    ctx.fillRect(x, midY - amp, Math.max(1, barWidth - 0.5), Math.max(2, amp * 2));
+  }
+
+  // Center Line
+  ctx.strokeStyle = '#1e293b';
+  ctx.beginPath(); ctx.moveTo(0, midY); ctx.lineTo(w, midY); ctx.stroke();
+
+  // Draw Detected Pins (K, S, C, V)
+  renderedBadges = [];
+  const pins = getAllActivePins();
+  const currPlayhead = getCurrentPlaybackTime();
+
+  for (let i = 0; i < pins.length; i++) {
+    const pin = pins[i];
+    if (pin.time < startSec - 0.1 || pin.time > endSec + 0.1) continue;
+
+    const x = timeToX(pin.time);
+    const style = PIN_COLORS[pin.type] || PIN_COLORS.K;
+    const isNearPlayhead = Math.abs(currPlayhead - pin.time) < 0.045;
+
+    // Vertical Pin Line
+    ctx.strokeStyle = style.main;
+    ctx.lineWidth = isNearPlayhead ? 3 : 1.6;
+    ctx.beginPath();
+    ctx.moveTo(x, 24);
+    ctx.lineTo(x, h - 18);
+    ctx.stroke();
+
+    // Top Badge Pill
+    const badgeW = pin.manual ? 24 : 20;
+    const badgeH = 18;
+    const bx = x - badgeW / 2;
+    const by = 4;
+
+    ctx.fillStyle = style.main;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, badgeW, badgeH, 4);
+    ctx.fill();
+
+    ctx.fillStyle = style.text;
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(pin.manual ? `${pin.type}*` : pin.type, x, by + badgeH / 2 + 0.5);
+
+    renderedBadges.push({ x: bx, y: by, w: badgeW, h: badgeH, pin });
+  }
+
+  // Draw Playhead Cursor
+  if (currPlayhead >= startSec && currPlayhead <= endSec) {
+    const px = timeToX(currPlayhead);
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(px, 0);
+    ctx.lineTo(px, h);
+    ctx.stroke();
+
+    // Playhead Triangle
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.moveTo(px - 6, 0);
+    ctx.lineTo(px + 6, 0);
+    ctx.lineTo(px, 8);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+window.addEventListener('resize', renderCanvas);
+
+// Canvas Pointer Interactions (Scrubbing, Panning, Delete Pin, Double-Click Add Pin)
+function getCanvasCoords(e) {
+  const rect = canvas.getBoundingClientRect();
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+  return { x: clientX - rect.left, y: clientY - rect.top, width: rect.width };
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (!state.audioBuffer) return;
+  const { x, y } = getCanvasCoords(e);
+
+  // Check if user clicked a Pin Badge to delete it
+  for (const b of renderedBadges) {
+    if (x >= b.x - 3 && x <= b.x + b.w + 3 && y >= b.y - 2 && y <= b.y + b.h + 4) {
+      if (b.pin.manual) {
+        state.manualPins = state.manualPins.filter(mp => mp !== b.pin);
+      } else {
+        state.deletedAutoTimes.add(b.pin.time);
+      }
+      runAnalysis();
+      showToast(`🗑️ ลบหมุด ${b.pin.type} ที่ ${b.pin.time.toFixed(2)}s แล้ว`);
+      return;
+    }
+  }
+
+  state.isDragging = true;
+  state.dragStartX = x;
+  state.dragStartScroll = state.scrollOffset;
+  state.dragMoved = false;
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  if (!state.isDragging || !state.audioBuffer) return;
+  const { x, width } = getCanvasCoords(e);
+  const dx = x - state.dragStartX;
+  if (Math.abs(dx) > 4) state.dragMoved = true;
+
+  if (state.dragMoved && state.zoom > 1.0) {
+    const visibleDur = state.audioBuffer.duration / state.zoom;
+    const dt = -(dx / width) * visibleDur;
+    state.scrollOffset = Math.max(0, Math.min(state.audioBuffer.duration - visibleDur, state.dragStartScroll + dt));
+    renderCanvas();
+  }
+});
+
+canvas.addEventListener('pointerup', (e) => {
+  if (!state.isDragging || !state.audioBuffer) return;
+  state.isDragging = false;
+
+  // If it was a clean click (not a drag), seek playhead to clicked position
+  if (!state.dragMoved) {
+    const rect = canvas.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const visibleDur = state.audioBuffer.duration / state.zoom;
+    const clickedTime = Math.max(0, Math.min(state.audioBuffer.duration, state.scrollOffset + (clickX / rect.width) * visibleDur));
+
+    const wasPlaying = state.isPlaying;
+    if (wasPlaying) pauseAudio();
+    state.pauseOffset = clickedTime;
+    prevCheckTime = clickedTime;
+    document.getElementById('currentTimeText').textContent = formatTime(clickedTime);
+    renderCanvas();
+    if (wasPlaying) startAudio();
+  }
+});
+
+// Double-click to manually add a pin at cursor time
+canvas.addEventListener('dblclick', (e) => {
+  if (!state.audioBuffer) return;
+  const rect = canvas.getBoundingClientRect();
+  const clickX = e.clientX - rect.left;
+  const visibleDur = state.audioBuffer.duration / state.zoom;
+  const clickedTime = Math.max(0, Math.min(state.audioBuffer.duration, state.scrollOffset + (clickX / rect.width) * visibleDur));
+  const pinType = document.getElementById('manualPinType').value;
+
+  state.manualPins.push({ time: clickedTime, type: pinType, strength: 2.0, manual: true });
+  updateStatsAndStatsUI();
+  renderCanvas();
+  showToast(`➕ เพิ่มหมุด ${pinType} ด้วยตนเองที่ ${clickedTime.toFixed(2)}s`);
+});
+
+// Mouse wheel zoom on Canvas
+canvas.addEventListener('wheel', (e) => {
+  if (!state.audioBuffer) return;
+  e.preventDefault();
+  const factor = e.deltaY < 0 ? 1.2 : 0.85;
+  setZoom(state.zoom * factor);
+}, { passive: false });
+
+// Initial Render
+updateConfigLabels(getTunerConfig());
+renderCanvas();
+</script>
 </body>
 </html>
