@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>2-DOF ROI Motion Tracker (Mobile-First)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap');
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: #090d16;
+      color: #f8fafc;
+      font-family: 'IBM Plex Sans Thai', sans-serif;
+      touch-action: none;
+    }
+
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* ซ่อนวิดีโอไว้ที่ 1x1px นอกหน้าจอ ห้ามใช้ display: none เพื่อให้มือถือถอดรหัสเฟรมได้ต่อเนื่อง */
+    #hiddenVideo {
+      position: fixed;
+      top: -10px;
+      left: -10px;
+      width: 1px;
+      height: 1px;
+      opacity: 0.01;
+      pointer-events: none;
+    }
+
+    /* ปุ่มสัมผัสตอบสนองไว */
+    .touch-btn {
+      transition: transform 0.08s ease, background-color 0.12s ease, border-color 0.12s ease;
+    }
+    .touch-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* ซ่อน Scrollbar แนวนอนของแถบเลือกท่าจำลอง */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="flex flex-col justify-between h-[100dvh] w-full bg-slate-950 select-none">
+
+  <!-- 1x1px Offscreen Video Element -->
+  <video id="hiddenVideo" playsinline muted loop preload="auto"></video>
+  <!-- Offscreen 64x64 Processing Canvas -->
+  <canvas id="procCanvas" width="64" height="64" class="hidden"></canvas>
+
+  <!-- =========================================================
+       1. TOP BAR: โหมดการทำงาน & สถานะระบบ
+       ========================================================= -->
+  <header class="shrink-0 bg-slate-900/95 border-b border-slate-800 px-3 py-2 flex items-center justify-between gap-2 z-20">
+    <!-- Mode Switcher -->
+    <div class="flex bg-slate-950 p-1 rounded-xl border border-slate-800">
+      <button id="btnModeSim" class="touch-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500 text-slate-950 shadow-sm flex items-center gap-1.5">
+        <span>🎛️</span>
+        <span>จำลองท่า</span>
+      </button>
+      <label for="videoUploadInput" class="touch-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white cursor-pointer flex items-center gap-1.5" id="lblModeVideo">
+        <span>📁</span>
+        <span>อัปโหลดวิดีโอ</span>
+      </label>
+      <input type="file" id="videoUploadInput" accept="video/*" class="hidden" />
+    </div>
+
+    <!-- System Status Pill & FPS -->
+    <div class="flex items-center gap-2">
+      <div id="statusBadge" class="px-2.5 py-1 rounded-full text-[11px] font-mono-tech font-bold tracking-wider bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 flex items-center gap-1.5">
+        <span id="statusDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span id="statusText">TRACKING</span>
+      </div>
+      <div class="text-[11px] font-mono-tech text-slate-400 bg-slate-950 px-2 py-1 rounded-lg border border-slate-800">
+        <span id="fpsText">60</span> FPS
+      </div>
+    </div>
+  </header>
+
+  <!-- Sub-bar: ตัวเลือกท่าจำลอง 4 รูปแบบ (แสดงเมื่ออยู่โหมดจำลองท่า) -->
+  <div id="simPresetBar" class="shrink-0 bg-slate-900/80 border-b border-slate-800/80 px-2 py-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar z-10">
+    <button data-sim="0" class="sim-preset-btn shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-sky-500/20 text-sky-300 border border-sky-500/50">
+      1. ชักเต็มช่วง (0-30mm)
+    </button>
+    <button data-sim="1" class="sim-preset-btn shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-400 border border-slate-700">
+      2. เข้าสุด-ออกไม่สุด+เร่งปลาย
+    </button>
+    <button data-sim="2" class="sim-preset-btn shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-400 border border-slate-700">
+      3. ชักพร้อมบิดซ้าย-ขวา
+    </button>
+    <button data-sim="3" class="sim-preset-btn shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-400 border border-slate-700">
+      4. มุมกล้องด้านข้าง
+    </button>
+  </div>
+
+  <!-- =========================================================
+       2. VIDEO CANVAS: พื้นที่แสดงวิดีโอ & กรอบ ROI (Touch Area)
+       ========================================================= -->
+  <main id="canvasContainer" class="relative flex-1 w-full bg-black overflow-hidden flex items-center justify-center">
+    <canvas id="mainCanvas" class="w-full h-full block"></canvas>
+
+    <!-- ปุ่มลอยมุมขวาบน: ปรับขนาดกรอบ ROI สำหรับมือเดียว & รีเซ็ตสเกล -->
+    <div class="absolute top-3 right-3 flex flex-col gap-2 z-10">
+      <button id="btnZoomIn" aria-label="ขยายกรอบ ROI" class="touch-btn w-10 h-10 rounded-xl bg-slate-900/85 backdrop-blur border border-slate-700 text-white font-mono-tech text-lg font-bold shadow-lg flex items-center justify-center active:bg-emerald-500 active:text-slate-950">
+        +
+      </button>
+      <button id="btnZoomOut" aria-label="ย่อกรอบ ROI" class="touch-btn w-10 h-10 rounded-xl bg-slate-900/85 backdrop-blur border border-slate-700 text-white font-mono-tech text-lg font-bold shadow-lg flex items-center justify-center active:bg-emerald-500 active:text-slate-950">
+        -
+      </button>
+      <button id="btnResetScale" aria-label="รีเซ็ตสเกล Peak Hold" class="touch-btn w-10 h-10 rounded-xl bg-slate-900/85 backdrop-blur border border-amber-500/40 text-amber-400 text-xs font-bold shadow-lg flex items-center justify-center active:bg-amber-500 active:text-slate-950" title="รีเซ็ตขอบเขตการวัด">
+        ⟲
+      </button>
+    </div>
+
+    <!-- คำแนะนำ Gesture มุมซ้ายบน (จางลงอัตโนมัติ) -->
+    <div id="gestureHint" class="absolute top-3 left-3 bg-slate-950/75 backdrop-blur-sm border border-slate-800/80 rounded-lg px-2.5 py-1.5 text-[10px] text-slate-300 pointer-events-none transition-opacity duration-500 leading-relaxed">
+      <div>☝️ ลากกรอบ: ย้ายตำแหน่ง</div>
+      <div>👆👆 แตะ 2 ครั้ง: วาร์ปกรอบทันที</div>
+      <div>🤏 ถ่าง/หุบ 2 นิ้ว: ย่อ-ขยายกรอบ</div>
+    </div>
+
+    <!-- Toast แจ้งเตือนสถานะสั้นๆ (เช่น Scene-Cut หรือ วาร์ปกรอบ) -->
+    <div id="toastBanner" class="absolute bottom-3 left-1/2 -translate-x-1/2 bg-rose-500/90 text-white text-xs font-semibold px-3 py-1 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-200">
+      SCENE CUT DETECTED
+    </div>
+  </main>
+
+  <!-- =========================================================
+       3. BOTTOM THUMB DOCK: ตัวจำลองกลไก 2-DOF & ปุ่มกดนิ้วโป้ง
+       ========================================================= -->
+  <footer class="shrink-0 bg-slate-900 border-t border-slate-800 px-3 pt-2.5 pb-[calc(0.65rem+env(safe-area-inset-bottom))] flex flex-col gap-2.5 z-20">
+
+    <!-- Compact 2-DOF Mechanism Visualizer -->
+    <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 grid grid-cols-12 gap-2.5 items-center">
+      
+      <!-- 2D Mini Mechanical Diagram (ซ้าย 4 คอลัมน์) -->
+      <div class="col-span-4 h-16 bg-slate-900 rounded-lg border border-slate-800 relative flex items-center justify-center overflow-hidden">
+        <canvas id="mechCanvas" width="120" height="64" class="w-full h-full"></canvas>
+      </div>
+
+      <!-- Sliders / Gauges (ขวา 8 คอลัมน์) -->
+      <div class="col-span-8 flex flex-col gap-2">
+        <!-- แกน 1: ชักเข้า-ออก (Stroke 0 - 30 mm) -->
+        <div>
+          <div class="flex justify-between items-baseline text-[11px] mb-1">
+            <span class="text-slate-400 font-medium">แกนชัก (Stroke)</span>
+            <span class="font-mono-tech font-bold text-emerald-400"><span id="valStroke">0.0</span> <span class="text-[10px] text-slate-500">/ 30.0 mm</span></span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden p-0.5 border border-slate-700/60">
+            <div id="barStroke" class="h-full bg-gradient-to-r from-emerald-600 to-emerald-400 rounded-full transition-all duration-75" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <!-- แกน 2: บิดไป-กลับ (Twist 30° - 150°, กลาง 90°) -->
+        <div>
+          <div class="flex justify-between items-baseline text-[11px] mb-1">
+            <span class="text-slate-400 font-medium">แกนบิด (Twist)</span>
+            <span class="font-mono-tech font-bold text-sky-400"><span id="valTwist">90</span>° <span class="text-[10px] text-slate-500">(30°-150°)</span></span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden relative border border-slate-700/60">
+            <!-- ขีดกึ่งกลาง 90° -->
+            <div class="absolute left-1/2 top-0 bottom-0 w-0.5 bg-slate-500 z-10"></div>
+            <!-- ตัวบอกตำแหน่งองศา -->
+            <div id="markerTwist" class="absolute top-0 bottom-0 w-3 -ml-1.5 bg-sky-400 rounded-full shadow-[0_0_8px_#38bdf8] transition-all duration-75" style="left: 50%;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Big Touch Buttons Grid (3x2 กดง่ายด้วยนิ้วโป้ง) -->
+    <div class="grid grid-cols-3 gap-1.5">
+      <button data-angle="90" class="dir-btn touch-btn py-2.5 px-2 rounded-xl bg-emerald-500/20 border border-emerald-500 text-emerald-300 font-semibold text-xs flex items-center justify-center gap-1">
+        <span>↑↓</span><span>ตั้ง</span>
+      </button>
+      <button data-angle="0" class="dir-btn touch-btn py-2.5 px-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 font-semibold text-xs flex items-center justify-center gap-1">
+        <span>→</span><span>ขวา</span>
+      </button>
+      <button data-angle="180" class="dir-btn touch-btn py-2.5 px-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 font-semibold text-xs flex items-center justify-center gap-1">
+        <span>←</span><span>ซ้าย</span>
+      </button>
+
+      <button data-angle="45" class="dir-btn touch-btn py-2.5 px-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 font-semibold text-xs flex items-center justify-center gap-1">
+        <span>↗</span><span>เฉียง</span>
+      </button>
+      <button id="btnInvert" class="touch-btn py-2.5 px-2 rounded-xl bg-slate-800 border border-slate-700 text-amber-300 font-semibold text-xs flex items-center justify-center gap-1">
+        <span>⇄</span><span>กลับขั้ว</span>
+      </button>
+      <button id="btnPause" class="touch-btn py-2.5 px-2 rounded-xl bg-slate-800 border border-slate-700 text-rose-300 font-semibold text-xs flex items-center justify-center gap-1">
+        <span id="pauseIcon">⏸</span><span id="pauseLabel">หยุด</span>
+      </button>
+    </div>
+
+  </footer>
+
+  <script>
+    /**
+     * ============================================================================
+     * 2-DOF ROI MOTION TRACKER (MOBILE-FIRST EDITION)
+     * - Normalized SAD Block-Matching (64x64 patch, Search Radius R=14)
+     * - Sub-pixel Parabolic Interpolation + 1px Velocity Deadzone
+     * - Scene-Cut Guard + Asymmetric Peak Hold Auto-Calibration
+     * - Touch Gestures: 1-Finger Drag, Double-Tap Snap, 2-Finger Pinch-to-Zoom
+     * ============================================================================
+     */
+
+    // --- DOM Elements ---
+    const mainCanvas = document.getElementById('mainCanvas');
+    const ctx = mainCanvas.getContext('2d', { alpha: false });
+    const procCanvas = document.getElementById('procCanvas');
+    const procCtx = procCanvas.getContext('2d', { willReadFrequently: true });
+    const mechCanvas = document.getElementById('mechCanvas');
+    const mechCtx = mechCanvas.getContext('2d');
+    const hiddenVideo = document.getElementById('hiddenVideo');
+
+    // UI Elements
+    const btnModeSim = document.getElementById('btnModeSim');
+    const lblModeVideo = document.getElementById('lblModeVideo');
+    const videoUploadInput = document.getElementById('videoUploadInput');
+    const simPresetBar = document.getElementById('simPresetBar');
+    const statusBadge = document.getElementById('statusBadge');
+    const statusDot = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+    const fpsText = document.getElementById('fpsText');
+    const toastBanner = document.getElementById('toastBanner');
+
+    const valStroke = document.getElementById('valStroke');
+    const barStroke = document.getElementById('barStroke');
+    const valTwist = document.getElementById('valTwist');
+    const markerTwist = document.getElementById('markerTwist');
+
+    const btnPause = document.getElementById('btnPause');
+    const pauseIcon = document.getElementById('pauseIcon');
+    const pauseLabel = document.getElementById('pauseLabel');
+    const btnInvert = document.getElementById('btnInvert');
+
+    // --- State Management ---
+    const state = {
+      mode: 'sim', // 'sim' | 'video'
+      simPreset: 0, // 0: Full, 1: Deep+Accel, 2: Stroke+Twist, 3: Side View
+      simTime: 0,
+      simPhaseBlend: 0,
+      prevSimPreset: 0,
+
+      isUserPaused: false,
+      isDraggingROI: false,
+      isPinching: false,
+
+      // ROI Box (Normalized 0.0 - 1.0 relative to canvas dimensions)
+      roi: {
+        cx: 0.5,
+        cy: 0.48,
+        sizePx: 140, // ขนาดด้านของกรอบสี่เหลี่ยมจัตุรัส (px บนหน้าจอ)
+        minSize: 70,
+        maxSize: 300
+      },
+
+      // Motion Direction & Polarity
+      axisAngleDeg: 90, // 90 = ตั้ง (Up/Down), 0 = ขวา, 180 = ซ้าย, 45 = เฉียง
+      polarity: 1,      // 1 หรือ -1 (กลับขั้ว)
+
+      // Computer Vision / Block-Matching Buffers (64x64 grayscale)
+      prevGray: null,
+      currGray: new Float32Array(64 * 64),
+
+      // Tracking Kinematics (Integrated displacement in 64x64 patch units)
+      rawDispPrimary: 0,   // แกนหลัก (ชักเข้า-ออก)
+      rawDispSecondary: 0, // แกนตั้งฉาก (บิดซ้าย-ขวา)
+
+      // Asymmetric Peak Hold (แยกขอบบนและขอบล่างอิสระ)
+      peakPos: 6.0,        // ขอบบนเริ่มต้น
+      peakNeg: -6.0,       // ขอบล่างเริ่มต้น
+      minSpan: 4.0,        // ระยะห่างขั้นต่ำป้องกันการหารด้วยศูนย์
+
+      // Output 2-DOF Values
+      strokeMM: 0.0,       // 0.0 - 30.0 mm
+      twistDeg: 90.0,      // 30.0 - 150.0 deg
+
+      // FPS & Timing
+      lastFrameTime: performance.now(),
+      fpsSmoothed: 60
+    };
+
+    // ซ่อนคำแนะนำ Touch อัตโนมัติหลัง 6 วินาที
+    setTimeout(() => {
+      const hint = document.getElementById('gestureHint');
+      if (hint) hint.style.opacity = '0';
+    }, 6000);
+
+    // --- Safe Video Playback Helpers (ป้องกัน AbortError บน iOS/Android) ---
+    let playPromise = null;
+
+    async function safePlayVideo() {
+      if (!hiddenVideo.src) return;
+      try {
+        playPromise = hiddenVideo.play();
+        if (playPromise !== undefined) {
+          await playPromise;
+        }
+      } catch (err) {
+        if (err.name !== 'AbortError') {
+          console.warn('Video play warning:', err);
+        }
+      } finally {
+        playPromise = null;
+      }
+    }
+
+    async function safePauseVideo() {
+      if (playPromise !== null) {
+        try {
+          await playPromise;
+        } catch (_) {}
+      }
+      if (!hiddenVideo.paused) {
+        hiddenVideo.pause();
+      }
+    }
+
+    // --- Toast Notification ---
+    let toastTimeout = null;
+    function showToast(msg, colorClass = 'bg-rose-500/90') {
+      toastBanner.textContent = msg;
+      toastBanner.className = `absolute bottom-3 left-1/2 -translate-x-1/2 ${colorClass} text-white text-xs font-semibold px-3 py-1 rounded-full shadow-lg transition-opacity duration-200 pointer-events-none opacity-100`;
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toastBanner.style.opacity = '0';
+      }, 1400);
+    }
+
+    // --- Status Badge Updater ---
+    function updateStatusUI() {
+      const paused = state.isUserPaused || state.isDraggingROI || state.isPinching;
+      if (paused) {
+        statusBadge.className = 'px-2.5 py-1 rounded-full text-[11px] font-mono-tech font-bold tracking-wider bg-amber-500/20 text-amber-400 border border-amber-500/40 flex items-center gap-1.5';
+        statusDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        statusText.textContent = 'PAUSED';
+      } else {
+        statusBadge.className = 'px-2.5 py-1 rounded-full text-[11px] font-mono-tech font-bold tracking-wider bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 flex items-center gap-1.5';
+        statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        statusText.textContent = 'TRACKING';
+      }
+    }
+
+    // --- Reset Scale / Tracking Reference ---
+    function resetTrackingScale(notify = false) {
+      state.prevGray = null;
+      state.rawDispPrimary = 0;
+      state.rawDispSecondary = 0;
+      state.peakPos = 5.0;
+      state.peakNeg = -5.0;
+      if (notify) {
+        showToast('รีเซ็ตขอบเขตและจุดอ้างอิงแล้ว', 'bg-amber-600/90');
+      }
+    }
+
+    // --- Resize Main Canvas Responsively ---
+    function resizeCanvas() {
+      const rect = mainCanvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      mainCanvas.width = Math.floor(rect.width * dpr);
+      mainCanvas.height = Math.floor(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // ============================================================================
+    // BUILT-IN 4-MODE CONTINUOUS SIMULATOR (ไร้รอยตัดเมื่อเปลี่ยนท่า)
+    // ============================================================================
+    function getSimulatedKinematics(preset, t) {
+      // คืนค่า { offsetX, offsetY, rotAngle } ในหน่วยพิกเซลบนหน้าจอ
+      switch (preset) {
+        case 0: {
+          // ท่า 1: ชักเต็มช่วง 0-30mm (Sinusoidal นุ่มนวล)
+          const stroke = Math.sin(t * 2.4) * 55;
+          return { x: 0, y: stroke, rot: 0 };
+        }
+        case 1: {
+          // ท่า 2: เข้าสุด-ออกไม่สุด พร้อมเร่งความเร็วช่วงปลาย (Asymmetric Waveform)
+          const cycle = (t * 0.55) % 1; // 0..1
+          let y = 0;
+          if (cycle < 0.45) {
+            // ช่วงเข้าลึกและเร่งความเร็วช่วงปลาย (Ease-In Power)
+            const p = cycle / 0.45;
+            y = -65 * Math.pow(p, 1.85);
+          } else if (cycle < 0.75) {
+            // ถอยออกไม่สุด (ค้างอยู่โซนบน)
+            const p = (cycle - 0.45) / 0.30;
+            y = -65 + 42 * Math.sin(p * Math.PI * 0.5);
+          } else {
+            // ย้ำจังหวะสั้นๆ ช่วงปลาย
+            const p = (cycle - 0.75) / 0.25;
+            y = -23 + 23 * Math.sin(p * Math.PI * 0.5);
+          }
+          return { x: 0, y, rot: 0 };
+        }
+        case 2: {
+          // ท่า 3: ชักพร้อมบิดซ้าย-ขวา (Helical / 2-DOF Coupled)
+          const stroke = Math.sin(t * 2.2) * 50;
+          const twist = Math.cos(t * 2.2) * 32;
+          return { x: twist, y: stroke, rot: Math.cos(t * 2.2) * 0.45 };
+        }
+        case 3: {
+          // ท่า 4: มุมมองด้านข้าง (เคลื่อนที่แนวเฉียง 45 องศา + ลายพื้นผิวเอียง)
+          const s = Math.sin(t * 2.5) * 52;
+          return { x: s * 0.707, y: -s * 0.707, rot: 0.2 };
+        }
+        default:
+          return { x: 0, y: 0, rot: 0 };
+      }
+    }
+
+    function renderSimulatedScene(w, h, dt) {
+      if (!state.isUserPaused && !state.isDraggingROI && !state.isPinching) {
+        state.simTime += dt;
+      }
+
+      // Smoothly blend between previous and current preset (ไร้รอยตัด)
+      if (state.simPhaseBlend < 1.0) {
+        state.simPhaseBlend = Math.min(1.0, state.simPhaseBlend + dt * 3.0);
+      }
+      const kPrev = getSimulatedKinematics(state.prevSimPreset, state.simTime);
+      const kCurr = getSimulatedKinematics(state.simPreset, state.simTime);
+      const b = state.simPhaseBlend;
+      const easeB = b * b * (3 - 2 * b); // Smoothstep
+
+      const ox = kPrev.x * (1 - easeB) + kCurr.x * easeB;
+      const oy = kPrev.y * (1 - easeB) + kCurr.y * easeB;
+      const rot = kPrev.rot * (1 - easeB) + kCurr.rot * easeB;
+
+      // พื้นหลังห้องแล็บโทนเข้ม
+      const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.48, 20, w * 0.5, h * 0.48, Math.max(w, h) * 0.7);
+      bgGrad.addColorStop(0, '#1e293b');
+      bgGrad.addColorStop(1, '#090d16');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // ตารางอ้างอิงพื้นหลัง (Static Grid)
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+      ctx.lineWidth = 1;
+      const gridStep = 32;
+      for (let gx = 0; gx < w; gx += gridStep) {
+        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke();
+      }
+      for (let gy = 0; gy < h; gy += gridStep) {
+        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
+      }
+
+      // วาดชิ้นงานทดสอบที่มี Texture ความคมชัดสูง (เพื่อให้ Block-Matching จับ Feature ได้แม่นยำ)
+      const cx = w * 0.5 + ox;
+      const cy = h * 0.48 + oy;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rot);
+
+      // แกนกระบอกสูบจำลอง
+      const shaftW = 76;
+      const shaftH = 220;
+      const shaftGrad = ctx.createLinearGradient(-shaftW / 2, 0, shaftW / 2, 0);
+      shaftGrad.addColorStop(0, '#334155');
+      shaftGrad.addColorStop(0.35, '#94a3b8');
+      shaftGrad.addColorStop(0.5, '#e2e8f0');
+      shaftGrad.addColorStop(0.75, '#64748b');
+      shaftGrad.addColorStop(1, '#1e293b');
+
+      ctx.fillStyle = shaftGrad;
+      ctx.beginPath();
+      ctx.roundRect(-shaftW / 2, -shaftH / 2, shaftW, shaftH, 14);
+      ctx.fill();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // แถบมาร์คเกอร์ความต่างสูง (High-Contrast Fiducial Bands & Dots) สำหรับ Optical Flow / SAD
+      for (let i = -3; i <= 3; i++) {
+        const yPos = i * 26;
+        ctx.fillStyle = i % 2 === 0 ? '#0f172a' : '#f59e0b';
+        ctx.fillRect(-shaftW / 2 + 6, yPos - 5, shaftW - 12, 10);
+
+        // จุดมาร์คเกอร์ย่อยช่วยจับการบิดซ้าย-ขวา (2-DOF)
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc((i % 2 === 0 ? -16 : 16), yPos, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // หัวเซนเซอร์ตรงกลาง
+      ctx.fillStyle = '#10b981';
+      ctx.beginPath();
+      ctx.arc(0, 0, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#064e3b';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // ============================================================================
+    // COMPUTER VISION ENGINE: NORMALIZED SAD + SUB-PIXEL + SCENE-CUT + PEAK HOLD
+    // ============================================================================
+    function extractGrayscalePatch(viewW, viewH) {
+      const roiX = state.roi.cx * viewW - state.roi.sizePx * 0.5;
+      const roiY = state.roi.cy * viewH - state.roi.sizePx * 0.5;
+      const roiS = state.roi.sizePx;
+
+      // วาดภาพเฉพาะในกรอบ ROI ลงบน procCanvas ขนาด 64x64 px
+      procCtx.drawImage(
+        mainCanvas,
+        roiX * (mainCanvas.width / viewW),
+        roiY * (mainCanvas.height / viewH),
+        roiS * (mainCanvas.width / viewW),
+        roiS * (mainCanvas.height / viewH),
+        0, 0, 64, 64
+      );
+
+      const imgData = procCtx.getImageData(0, 0, 64, 64).data;
+      const gray = state.currGray;
+      for (let i = 0, j = 0; i < imgData.length; i += 4, j++) {
+        // Luminance Rec.601
+        gray[j] = 0.299 * imgData[i] + 0.587 * imgData[i + 1] + 0.114 * imgData[i + 2];
+      }
+      return gray;
+    }
+
+    function computeNormalizedSAD(prev, curr, R = 14) {
+      // ค้นหาการเลื่อน (dx, dy) ในรัศมี [-R, R] โดยใช้ Patch ตรงกลางขนาด 36x36 (64 - 2*14 = 36)
+      const W = 64;
+      const start = R;
+      const end = W - R;
+      const patchPixels = (end - start) * (end - start);
+
+      // คำนวณ Mean brightness ของ Template ปัจจุบันเพื่อทำ Zero-Mean Normalization (กันแสงกระพริบ)
+      let sumCurr = 0;
+      for (let y = start; y < end; y++) {
+        const rowOffset = y * W;
+        for (let x = start; x < end; x++) {
+          sumCurr += curr[rowOffset + x];
+        }
+      }
+      const meanCurr = sumCurr / patchPixels;
+
+      const gridDim = 2 * R + 1;
+      const sadGrid = new Float32Array(gridDim * gridDim);
+
+      let minSAD = Infinity;
+      let bestDx = 0;
+      let bestDy = 0;
+      let zeroShiftSAD = 0;
+
+      for (let dy = -R; dy <= R; dy++) {
+        for (let dx = -R; dx <= R; dx++) {
+          // คำนวณ Mean ของหน้าต่างค้นหาในเฟรมก่อนหน้า
+          let sumPrev = 0;
+          for (let y = start; y < end; y++) {
+            const prevRow = (y - dy) * W;
+            for (let x = start; x < end; x++) {
+              sumPrev += prev[prevRow + (x - dx)];
+            }
+          }
+          const meanPrev = sumPrev / patchPixels;
+
+          // คำนวณ Normalized SAD
+          let sad = 0;
+          for (let y = start; y < end; y++) {
+            const currRow = y * W;
+            const prevRow = (y - dy) * W;
+            for (let x = start; x < end; x++) {
+              const diff = (curr[currRow + x] - meanCurr) - (prev[prevRow + (x - dx)] - meanPrev);
+              sad += diff < 0 ? -diff : diff;
+            }
+          }
+          const normSAD = sad / patchPixels;
+          sadGrid[(dy + R) * gridDim + (dx + R)] = normSAD;
+
+          if (dx === 0 && dy === 0) zeroShiftSAD = normSAD;
+
+          if (normSAD < minSAD) {
+            minSAD = normSAD;
+            bestDx = dx;
+            bestDy = dy;
+          }
+        }
+      }
+
+      // 1. Scene-Cut Guard: หากค่าความต่างต่ำสุดยังสูงเกินไป แสดงว่าภาพกระโดดข้ามฉากหรือเบลอหนัก
+      if (minSAD > 38.0) {
+        return { valid: false, dx: 0, dy: 0, minSAD };
+      }
+
+      // 2. Sub-pixel Parabolic Interpolation (เพิ่มความละเอียดระดับทศนิยม)
+      let subDx = bestDx;
+      let subDy = bestDy;
+
+      if (bestDx > -R && bestDx < R) {
+        const c = sadGrid[(bestDy + R) * gridDim + (bestDx + R)];
+        const l = sadGrid[(bestDy + R) * gridDim + (bestDx - 1 + R)];
+        const r = sadGrid[(bestDy + R) * gridDim + (bestDx + 1 + R)];
+        const denom = 2 * (l - 2 * c + r);
+        if (Math.abs(denom) > 1e-5) {
+          const delta = (l - r) / denom;
+          subDx += Math.max(-0.5, Math.min(0.5, delta));
+        }
+      }
+
+      if (bestDy > -R && bestDy < R) {
+        const c = sadGrid[(bestDy + R) * gridDim + (bestDx + R)];
+        const u = sadGrid[(bestDy - 1 + R) * gridDim + (bestDx + R)];
+        const d = sadGrid[(bestDy + 1 + R) * gridDim + (bestDx + R)];
+        const denom = 2 * (u - 2 * c + d);
+        if (Math.abs(denom) > 1e-5) {
+          const delta = (u - d) / denom;
+          subDy += Math.max(-0.5, Math.min(0.5, delta));
+        }
+      }
+
+      // 3. Deadzone Filter: ตัดค่าสั่นระดับ 1 พิกเซลเมื่อภาพอยู่นิ่ง
+      const mag = Math.hypot(subDx, subDy);
+      if (mag < 0.85 || (zeroShiftSAD - minSAD) < 0.35) {
+        subDx = 0;
+        subDy = 0;
+      }
+
+      return { valid: true, dx: subDx, dy: subDy, minSAD };
+    }
+
+    function processMotionTracking(viewW, viewH, dt) {
+      const paused = state.isUserPaused || state.isDraggingROI || state.isPinching;
+      if (paused) return;
+
+      const curr = extractGrayscalePatch(viewW, viewH);
+
+      if (!state.prevGray) {
+        state.prevGray = new Float32Array(curr);
+        return;
+      }
+
+      const res = computeNormalizedSAD(state.prevGray, curr, 14);
+
+      if (!res.valid) {
+        // Scene-Cut Guard Triggered: ทิ้งเฟรมนี้และรีเซ็ต Reference ทันที
+        state.prevGray.set(curr);
+        showToast('SCENE-CUT GUARD: ข้ามเฟรมกระโดด', 'bg-rose-600/90');
+        return;
+      }
+
+      // แปลงเวกเตอร์ (dx, dy) เข้าสู่แกนทิศทางที่ผู้ใช้กำหนด (Axis Projection)
+      // หมายเหตุ: ใน Canvas แกน Y ชี้ลง แต่ในระบบกลไก "ชักเข้า/ขึ้น" คือค่าบวก จึงกลับเครื่องหมาย dy
+      const rad = (state.axisAngleDeg * Math.PI) / 180;
+      const dirX = Math.cos(rad);
+      const dirY = -Math.sin(rad);
+
+      // เวกเตอร์ตั้งฉากสำหรับแกนบิด (Twist)
+      const perpX = -dirY;
+      const perpY = dirX;
+
+      const vPrimary = (res.dx * dirX + res.dy * dirY) * state.polarity;
+      const vSecondary = (res.dx * perpX + res.dy * perpY) * state.polarity;
+
+      // สะสมระยะกระจัด (Integration) พร้อม Leaky Drift Compensation เล็กน้อยกันสะสมคลาดเคลื่อนระยะยาว
+      state.rawDispPrimary = state.rawDispPrimary * 0.996 + vPrimary;
+      state.rawDispSecondary = state.rawDispSecondary * 0.96 + vSecondary;
+
+      // 4. Asymmetric Peak Hold (แยกขอบบนและขอบล่างอิสระ)
+      // ขยายขอบทันทีเมื่อเจอจุดสูงสุดใหม่ และค่อยๆ คืนตัวช้าๆ (Asymmetric Decay)
+      const decayRate = 0.35 * dt;
+      if (state.rawDispPrimary > state.peakPos) {
+        state.peakPos = state.rawDispPrimary;
+      } else {
+        state.peakPos = Math.max(state.rawDispPrimary + 0.5, state.peakPos - decayRate);
+      }
+
+      if (state.rawDispPrimary < state.peakNeg) {
+        state.peakNeg = state.rawDispPrimary;
+      } else {
+        state.peakNeg = Math.min(state.rawDispPrimary - 0.5, state.peakNeg + decayRate);
+      }
+
+      // ตรวจสอบระยะห่างขั้นต่ำ (Min Span)
+      let span = state.peakPos - state.peakNeg;
+      if (span < state.minSpan) {
+        const mid = (state.peakPos + state.peakNeg) * 0.5;
+        state.peakPos = mid + state.minSpan * 0.5;
+        state.peakNeg = mid - state.minSpan * 0.5;
+        span = state.minSpan;
+      }
+
+      // Normalize ระยะชักเป็น 0.0 - 30.0 mm
+      const normStroke = Math.max(0, Math.min(1, (state.rawDispPrimary - state.peakNeg) / span));
+      const targetStroke = normStroke * 30.0;
+      state.strokeMM += (targetStroke - state.strokeMM) * 0.35; // Low-pass smoothing
+
+      // Normalize แกนบิดเป็น 30° - 150° (กึ่งกลาง 90°)
+      const twistNormalized = Math.max(-1, Math.min(1, state.rawDispSecondary / 12.0));
+      const targetTwist = 90.0 + twistNormalized * 60.0;
+      state.twistDeg += (targetTwist - state.twistDeg) * 0.3;
+
+      // บันทึกเฟรมปัจจุบันเป็นเฟรมอ้างอิงถัดไป
+      state.prevGray.set(curr);
+    }
+
+    // ============================================================================
+    // RENDERING: ROI OVERLAY & 2-DOF COMPACT MECHANISM VISUALIZER
+    // ============================================================================
+    function drawROIOverlay(w, h) {
+      const cx = state.roi.cx * w;
+      const cy = state.roi.cy * h;
+      const s = state.roi.sizePx;
+      const x = cx - s * 0.5;
+      const y = cy - s * 0.5;
+
+      const paused = state.isUserPaused || state.isDraggingROI || state.isPinching;
+      const primaryColor = paused ? '#fbbf24' : '#10b981'; // Amber when paused, Emerald when tracking
+
+      // พื้นที่มืดรอบนอก ROI เล็กน้อยเพื่อเน้นจุดโฟกัส
+      ctx.save();
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.35)';
+      ctx.beginPath();
+      ctx.rect(0, 0, w, h);
+      ctx.rect(x, y, s, s);
+      ctx.fill('evenodd');
+
+      // กรอบสี่เหลี่ยม ROI
+      ctx.strokeStyle = primaryColor;
+      ctx.lineWidth = state.isDraggingROI ? 3 : 2;
+      ctx.strokeRect(x, y, s, s);
+
+      // มุม L-Brackets หนาเพื่อความชัดเจนบนจอมือถือ
+      const bLen = Math.min(18, s * 0.22);
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      // Top-Left
+      ctx.moveTo(x, y + bLen); ctx.lineTo(x, y); ctx.lineTo(x + bLen, y);
+      // Top-Right
+      ctx.moveTo(x + s - bLen, y); ctx.lineTo(x + s, y); ctx.lineTo(x + s, y + bLen);
+      // Bottom-Right
+      ctx.moveTo(x + s, y + s - bLen); ctx.lineTo(x + s, y + s); ctx.lineTo(x + s - bLen, y + s);
+      // Bottom-Left
+      ctx.moveTo(x + bLen, y + s); ctx.lineTo(x, y + s); ctx.lineTo(x, y + s - bLen);
+      ctx.stroke();
+
+      // เส้นกากบาทศูนย์กลาง
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(cx - 8, cy); ctx.lineTo(cx + 8, cy);
+      ctx.moveTo(cx, cy - 8); ctx.lineTo(cx, cy + 8);
+      ctx.stroke();
+
+      // ลูกศรบอกทิศทางการชัก (Direction Vector + Polarity)
+      const rad = (state.axisAngleDeg * Math.PI) / 180;
+      const pol = state.polarity;
+      const arrowLen = s * 0.36;
+      const dx = Math.cos(rad) * arrowLen * pol;
+      const dy = -Math.sin(rad) * arrowLen * pol;
+
+      const tipX = cx + dx;
+      const tipY = cy + dy;
+      const tailX = cx - dx * 0.6;
+      const tailY = cy - dy * 0.6;
+
+      ctx.strokeStyle = '#38bdf8';
+      ctx.fillStyle = '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(tailX, tailY);
+      ctx.lineTo(tipX, tipY);
+      ctx.stroke();
+
+      // หัวลูกศร
+      const headAngle = Math.atan2(dy, dx);
+      const headSize = 10;
+      ctx.beginPath();
+      ctx.moveTo(tipX, tipY);
+      ctx.lineTo(tipX - headSize * Math.cos(headAngle - Math.PI / 6), tipY - headSize * Math.sin(headAngle - Math.PI / 6));
+      ctx.lineTo(tipX - headSize * Math.cos(headAngle + Math.PI / 6), tipY - headSize * Math.sin(headAngle + Math.PI / 6));
+      ctx.closePath();
+      ctx.fill();
+
+      // ป้ายขนาดกรอบ ROI มุมล่างซ้ายของกรอบ
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.fillRect(x, y + s + 4, 78, 18);
+      ctx.fillStyle = primaryColor;
+      ctx.font = '600 10px "JetBrains Mono", monospace';
+      ctx.fillText(`ROI ${Math.round(s)}px`, x + 5, y + s + 16);
+
+      ctx.restore();
+    }
+
+    function drawMechanismVisualizer() {
+      const w = mechCanvas.width;
+      const h = mechCanvas.height;
+      mechCtx.clearRect(0, 0, w, h);
+
+      // ฐานกระบอกสูบ (ซ้าย)
+      mechCtx.fillStyle = '#334155';
+      mechCtx.fillRect(8, h * 0.5 - 12, 22, 24);
+      mechCtx.strokeStyle = '#64748b';
+      mechCtx.lineWidth = 1;
+      mechCtx.strokeRect(8, h * 0.5 - 12, 22, 24);
+
+      // ระยะยืดของก้านชัก (0 - 30 mm -> 0 - 52 px)
+      const extPx = (state.strokeMM / 30.0) * 52;
+      const rodStartX = 30;
+      const headX = rodStartX + 10 + extPx;
+      const centerY = h * 0.5;
+
+      // ก้านชัก
+      mechCtx.fillStyle = '#10b981';
+      mechCtx.fillRect(rodStartX, centerY - 4, headX - rodStartX, 8);
+
+      // หัวหมุน (แสดงองศาการบิด 30° - 150°)
+      const twistRad = ((state.twistDeg - 90) * Math.PI) / 180;
+      mechCtx.save();
+      mechCtx.translate(headX, centerY);
+      mechCtx.rotate(twistRad);
+
+      // วงกลมโรเตอร์
+      mechCtx.fillStyle = '#0f172a';
+      mechCtx.strokeStyle = '#38bdf8';
+      mechCtx.lineWidth = 2.5;
+      mechCtx.beginPath();
+      mechCtx.arc(0, 0, 12, 0, Math.PI * 2);
+      mechCtx.fill();
+      mechCtx.stroke();
+
+      // เข็มชี้องศาการบิด
+      mechCtx.strokeStyle = '#f8fafc';
+      mechCtx.lineWidth = 2.5;
+      mechCtx.beginPath();
+      mechCtx.moveTo(0, -10);
+      mechCtx.lineTo(0, 10);
+      mechCtx.stroke();
+
+      // จุดสีแดงบอกด้านบนของหัวบิด
+      mechCtx.fillStyle = '#f43f5e';
+      mechCtx.beginPath();
+      mechCtx.arc(0, -10, 3, 0, Math.PI * 2);
+      mechCtx.fill();
+
+      mechCtx.restore();
+    }
+
+    function updateTelemetryUI() {
+      valStroke.textContent = state.strokeMM.toFixed(1);
+      const strokePct = Math.min(100, Math.max(0, (state.strokeMM / 30.0) * 100));
+      barStroke.style.width = `${strokePct}%`;
+
+      valTwist.textContent = Math.round(state.twistDeg);
+      const twistPct = Math.min(100, Math.max(0, ((state.twistDeg - 30.0) / 120.0) * 100));
+      markerTwist.style.left = `${twistPct}%`;
+
+      drawMechanismVisualizer();
+    }
+
+    // ============================================================================
+    // MAIN RENDER & TRACKING LOOP
+    // ============================================================================
+    function mainLoop(now) {
+      const dt = Math.min(0.05, (now - state.lastFrameTime) / 1000);
+      state.lastFrameTime = now;
+
+      if (dt > 0) {
+        const instFps = 1 / dt;
+        state.fpsSmoothed = state.fpsSmoothed * 0.9 + instFps * 0.1;
+        fpsText.textContent = Math.round(state.fpsSmoothed);
+      }
+
+      const rect = mainCanvas.parentElement.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+
+      // 1. วาดแหล่งภาพ (โหมดจำลอง หรือ วิดีโออัปโหลด)
+      if (state.mode === 'sim') {
+        renderSimulatedScene(w, h, dt);
+      } else if (state.mode === 'video') {
+        if (hiddenVideo.readyState >= 2) {
+          // คำนวณ Aspect Ratio แบบ Object-Contain ให้พอดีจอ
+          const vw = hiddenVideo.videoWidth || 640;
+          const vh = hiddenVideo.videoHeight || 360;
+          const scale = Math.min(w / vw, h / vh);
+          const drawW = vw * scale;
+          const drawH = vh * scale;
+          const drawX = (w - drawW) * 0.5;
+          const drawY = (h - drawH) * 0.5;
+
+          ctx.fillStyle = '#000000';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(hiddenVideo, drawX, drawY, drawW, drawH);
+        } else {
+          ctx.fillStyle = '#090d16';
+          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '500 14px "IBM Plex Sans Thai", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('กำลังโหลดวิดีโอ...', w * 0.5, h * 0.5);
+          ctx.textAlign = 'start';
+        }
+      }
+
+      // 2. ประมวลผล Computer Vision ในกรอบ ROI
+      processMotionTracking(w, h, dt);
+
+      // 3. วาดกรอบ ROI และลูกศรทับบนภาพ
+      drawROIOverlay(w, h);
+
+      // 4. อัปเดต UI กลไก 2-DOF
+      updateTelemetryUI();
+
+      requestAnimationFrame(mainLoop);
+    }
+
+    // ============================================================================
+    // TOUCH & GESTURE CONTROLS (1-FINGER DRAG, DOUBLE-TAP SNAP, PINCH-TO-ZOOM)
+    // ============================================================================
+    let dragOffsetX = 0;
+    let dragOffsetY = 0;
+    let initialPinchDist = 0;
+    let initialPinchSize = 140;
+    let lastTapTime = 0;
+    let lastTapX = 0;
+    let lastTapY = 0;
+
+    function getTouchPos(touch) {
+      const rect = mainCanvas.getBoundingClientRect();
+      return {
+        x: touch.clientX - rect.left,
+        y: touch.clientY - rect.top,
+        w: rect.width,
+        h: rect.height
+      };
+    }
+
+    function clampROI(w, h) {
+      const half = state.roi.sizePx * 0.5;
+      const minCx = half / w;
+      const maxCx = 1 - half / w;
+      const minCy = half / h;
+      const maxCy = 1 - half / h;
+      state.roi.cx = Math.max(minCx, Math.min(maxCx, state.roi.cx));
+      state.roi.cy = Math.max(minCy, Math.min(maxCy, state.roi.cy));
+    }
+
+    mainCanvas.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      const touches = e.touches;
+
+      if (touches.length === 1) {
+        const pos = getTouchPos(touches[0]);
+        const now = performance.now();
+
+        // ตรวจสอบ Double-Tap to Snap (< 280ms และระยะห่าง < 40px)
+        const tapDist = Math.hypot(pos.x - lastTapX, pos.y - lastTapY);
+        if (now - lastTapTime < 280 && tapDist < 40) {
+          state.roi.cx = pos.x / pos.w;
+          state.roi.cy = pos.y / pos.h;
+          clampROI(pos.w, pos.h);
+          resetTrackingScale(false);
+          showToast('วาร์ปกรอบ ROI ไปยังจุดที่แตะ', 'bg-sky-600/90');
+          lastTapTime = 0;
+          return;
+        }
+        lastTapTime = now;
+        lastTapX = pos.x;
+        lastTapY = pos.y;
+
+        // ตรวจสอบว่าแตะภายในกรอบ ROI หรือไม่ (เพิ่มระยะเผื่อ 20px เพื่อให้นิ้วกดง่าย)
+        const roiCxPx = state.roi.cx * pos.w;
+        const roiCyPx = state.roi.cy * pos.h;
+        const hitRadius = state.roi.sizePx * 0.5 + 20;
+
+        if (Math.abs(pos.x - roiCxPx) <= hitRadius && Math.abs(pos.y - roiCyPx) <= hitRadius) {
+          state.isDraggingROI = true;
+          dragOffsetX = pos.x - roiCxPx;
+          dragOffsetY = pos.y - roiCyPx;
+          updateStatusUI();
+        }
+      } else if (touches.length === 2) {
+        // เริ่มต้น 2-Finger Pinch-to-Zoom ROI
+        state.isDraggingROI = false;
+        state.isPinching = true;
+        const p1 = getTouchPos(touches[0]);
+        const p2 = getTouchPos(touches[1]);
+        initialPinchDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+        initialPinchSize = state.roi.sizePx;
+        updateStatusUI();
+      }
+    }, { passive: false });
+
+    mainCanvas.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      const touches = e.touches;
+
+      if (touches.length === 1 && state.isDraggingROI) {
+        const pos = getTouchPos(touches[0]);
+        state.roi.cx = (pos.x - dragOffsetX) / pos.w;
+        state.roi.cy = (pos.y - dragOffsetY) / pos.h;
+        clampROI(pos.w, pos.h);
+      } else if (touches.length === 2 && state.isPinching) {
+        const p1 = getTouchPos(touches[0]);
+        const p2 = getTouchPos(touches[1]);
+        const currDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+        if (initialPinchDist > 10) {
+          const scaleFactor = currDist / initialPinchDist;
+          state.roi.sizePx = Math.max(
+            state.roi.minSize,
+            Math.min(state.roi.maxSize, initialPinchSize * scaleFactor)
+          );
+          clampROI(p1.w, p1.h);
+        }
+      }
+    }, { passive: false });
+
+    function handleTouchEnd(e) {
+      if (e.touches.length === 0) {
+        if (state.isDraggingROI || state.isPinching) {
+          state.isDraggingROI = false;
+          state.isPinching = false;
+          resetTrackingScale(false); // รีเซ็ตสเกลและเริ่มจับต่อทันทีเมื่อยกนิ้ว
+          updateStatusUI();
+        }
+      } else if (e.touches.length === 1 && state.isPinching) {
+        state.isPinching = false;
+        resetTrackingScale(false);
+        updateStatusUI();
+      }
+    }
+
+    mainCanvas.addEventListener('touchend', handleTouchEnd);
+    mainCanvas.addEventListener('touchcancel', handleTouchEnd);
+
+    // รองรับเมาส์บน PC เผื่อทดสอบใน DevTools / Preview
+    let mouseDown = false;
+    mainCanvas.addEventListener('mousedown', (e) => {
+      const rect = mainCanvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const roiCxPx = state.roi.cx * rect.width;
+      const roiCyPx = state.roi.cy * rect.height;
+      if (Math.abs(x - roiCxPx) <= state.roi.sizePx * 0.6 && Math.abs(y - roiCyPx) <= state.roi.sizePx * 0.6) {
+        mouseDown = true;
+        state.isDraggingROI = true;
+        dragOffsetX = x - roiCxPx;
+        dragOffsetY = y - roiCyPx;
+        updateStatusUI();
+      }
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!mouseDown) return;
+      const rect = mainCanvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      state.roi.cx = (x - dragOffsetX) / rect.width;
+      state.roi.cy = (y - dragOffsetY) / rect.height;
+      clampROI(rect.width, rect.height);
+    });
+    window.addEventListener('mouseup', () => {
+      if (mouseDown) {
+        mouseDown = false;
+        state.isDraggingROI = false;
+        resetTrackingScale(false);
+        updateStatusUI();
+      }
+    });
+    mainCanvas.addEventListener('dblclick', (e) => {
+      const rect = mainCanvas.getBoundingClientRect();
+      state.roi.cx = (e.clientX - rect.left) / rect.width;
+      state.roi.cy = (e.clientY - rect.top) / rect.height;
+      clampROI(rect.width, rect.height);
+      resetTrackingScale(false);
+    });
+
+    // ============================================================================
+    // UI BUTTON CONTROLS (TOP BAR, ZOOM, THUMB DOCK)
+    // ============================================================================
+
+    // 1. Mode Switching: [จำลองท่า] vs [อัปโหลดวิดีโอ]
+    btnModeSim.addEventListener('click', async () => {
+      state.mode = 'sim';
+      await safePauseVideo();
+      btnModeSim.className = 'touch-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500 text-slate-950 shadow-sm flex items-center gap-1.5';
+      lblModeVideo.className = 'touch-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white cursor-pointer flex items-center gap-1.5';
+      simPresetBar.classList.remove('hidden');
+      resetTrackingScale(false);
+    });
+
+    videoUploadInput.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      const url = URL.createObjectURL(file);
+      state.mode = 'video';
+      btnModeSim.className = 'touch-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white flex items-center gap-1.5';
+      lblModeVideo.className = 'touch-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500 text-slate-950 shadow-sm cursor-pointer flex items-center gap-1.5';
+      simPresetBar.classList.add('hidden');
+
+      hiddenVideo.src = url;
+      hiddenVideo.load();
+      resetTrackingScale(false);
+
+      if (!state.isUserPaused) {
+        await safePlayVideo();
+      }
+      // รีเซ็ต input เพื่อให้เลือกไฟล์เดิมซ้ำได้
+      videoUploadInput.value = '';
+    });
+
+    // 2. Simulator Presets (4 ท่าต่อเนื่อง)
+    document.querySelectorAll('.sim-preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.dataset.sim, 10);
+        if (idx !== state.simPreset) {
+          state.prevSimPreset = state.simPreset;
+          state.simPreset = idx;
+          state.simPhaseBlend = 0.0;
+
+          // ปรับมุมแกนอัตโนมัติให้สอดคล้องกับท่าจำลอง (แต่ผู้ใช้กดเปลี่ยนเองได้เสมอ)
+          if (idx === 3) {
+            setDirectionAngle(45);
+          } else {
+            setDirectionAngle(90);
+          }
+        }
+
+        document.querySelectorAll('.sim-preset-btn').forEach((b) => {
+          b.className = 'sim-preset-btn shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-400 border border-slate-700';
+        });
+        btn.className = 'sim-preset-btn shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-sky-500/20 text-sky-300 border border-sky-500/50';
+      });
+    });
+
+    // 3. One-Handed Zoom Buttons [+], [-], & Reset Scale
+    document.getElementById('btnZoomIn').addEventListener('click', () => {
+      const rect = mainCanvas.getBoundingClientRect();
+      state.roi.sizePx = Math.min(state.roi.maxSize, state.roi.sizePx + 20);
+      clampROI(rect.width, rect.height);
+      resetTrackingScale(false);
+    });
+
+    document.getElementById('btnZoomOut').addEventListener('click', () => {
+      const rect = mainCanvas.getBoundingClientRect();
+      state.roi.sizePx = Math.max(state.roi.minSize, state.roi.sizePx - 20);
+      clampROI(rect.width, rect.height);
+      resetTrackingScale(false);
+    });
+
+    document.getElementById('btnResetScale').addEventListener('click', () => {
+      resetTrackingScale(true);
+    });
+
+    // 4. Thumb Dock Direction & Control Buttons
+    function setDirectionAngle(deg) {
+      state.axisAngleDeg = deg;
+      document.querySelectorAll('.dir-btn').forEach((b) => {
+        const bDeg = parseInt(b.dataset.angle, 10);
+        if (bDeg === deg) {
+          b.className = 'dir-btn touch-btn py-2.5 px-2 rounded-xl bg-emerald-500/20 border border-emerald-500 text-emerald-300 font-semibold text-xs flex items-center justify-center gap-1';
+        } else {
+          b.className = 'dir-btn touch-btn py-2.5 px-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 font-semibold text-xs flex items-center justify-center gap-1';
+        }
+      });
+      resetTrackingScale(false);
+    }
+
+    document.querySelectorAll('.dir-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const deg = parseInt(btn.dataset.angle, 10);
+        setDirectionAngle(deg);
+      });
+    });
+
+    // ปุ่มกลับขั้ว [⇄ กลับขั้ว]
+    btnInvert.addEventListener('click', () => {
+      state.polarity *= -1;
+      if (state.polarity === -1) {
+        btnInvert.className = 'touch-btn py-2.5 px-2 rounded-xl bg-amber-500/25 border border-amber-400 text-amber-300 font-semibold text-xs flex items-center justify-center gap-1';
+      } else {
+        btnInvert.className = 'touch-btn py-2.5 px-2 rounded-xl bg-slate-800 border border-slate-700 text-amber-300 font-semibold text-xs flex items-center justify-center gap-1';
+      }
+      resetTrackingScale(false);
+    });
+
+    // ปุ่มหยุด/เล่นต่อ [⏸ หยุด]
+    btnPause.addEventListener('click', async () => {
+      state.isUserPaused = !state.isUserPaused;
+      if (state.isUserPaused) {
+        pauseIcon.textContent = '▶';
+        pauseLabel.textContent = 'เล่นต่อ';
+        btnPause.className = 'touch-btn py-2.5 px-2 rounded-xl bg-rose-500 text-white font-semibold text-xs flex items-center justify-center gap-1 shadow-sm';
+        if (state.mode === 'video') await safePauseVideo();
+      } else {
+        pauseIcon.textContent = '⏸';
+        pauseLabel.textContent = 'หยุด';
+        btnPause.className = 'touch-btn py-2.5 px-2 rounded-xl bg-slate-800 border border-slate-700 text-rose-300 font-semibold text-xs flex items-center justify-center gap-1';
+        resetTrackingScale(false);
+        if (state.mode === 'video') await safePlayVideo();
+      }
+      updateStatusUI();
+    });
+
+    // เริ่มต้นระบบ
+    updateStatusUI();
+    requestAnimationFrame(mainLoop);
+  </script>
+</body>
+</html>
