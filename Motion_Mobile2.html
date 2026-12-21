@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>1-DOF Omni-Directional Stroke Tracker</title>
+  <title>1-DOF Global-Guided Hybrid Stroke Tracker</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     * {
@@ -83,7 +83,7 @@
 
   <!-- 1x1px Offscreen Video Element -->
   <video id="hiddenVideo" playsinline muted loop preload="auto"></video>
-  <!-- Offscreen 48x48 Processing Canvas (ยุบเป็น 1D Integral Projection ประมวลผลเร็วระดับไมโครวินาที) -->
+  <!-- Offscreen 48x48 Processing Canvas -->
   <canvas id="procCanvas" width="48" height="48" class="hidden"></canvas>
 
   <!-- =========================================================
@@ -93,7 +93,7 @@
     <div class="flex bg-slate-950 p-1 rounded-xl border border-slate-800">
       <button id="btnModeSim" class="touch-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500 text-slate-950 flex items-center gap-1.5">
         <span>🎛️</span>
-        <span>จำลองท่า</span>
+        <span>จำลองหน้างานจริง</span>
       </button>
       <label for="videoUploadInput" class="touch-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 cursor-pointer flex items-center gap-1.5" id="lblModeVideo">
         <span>📁</span>
@@ -113,11 +113,11 @@
     </div>
   </header>
 
-  <!-- Sub-bar: ตัวเลือกท่าจำลอง 4 รูปแบบ + ตัวกำหนดความเร็วทดสอบสูงสุด 10x -->
+  <!-- Sub-bar: ตัวเลือกท่าจำลอง + Stress Test สภาพหน้างานจริง -->
   <div id="simPresetBar" class="shrink-0 bg-slate-900 border-b border-slate-800 px-2.5 py-1.5 flex flex-col gap-1.5 z-10">
     <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
       <button data-sim="0" class="sim-preset-btn shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-sky-500/20 text-sky-300 border border-sky-500/50">
-        1. ชักเต็มช่วง (0-30mm)
+        1. ชักเต็มช่วง
       </button>
       <button data-sim="1" class="sim-preset-btn shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800 text-amber-300 border border-amber-500/40">
         2. ซอยถี่-ระยะสั้นมาก
@@ -126,7 +126,19 @@
         3. เข้าสุด-ออกไม่สุด+เร่งปลาย
       </button>
       <button data-sim="3" class="sim-preset-btn shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-400 border border-slate-700">
-        4. มุมกล้องเอียง (Auto-Axis)
+        4. มุมเอียง (Auto-Axis)
+      </button>
+    </div>
+
+    <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+      <button id="btnTogglePlain" class="touch-btn shrink-0 px-2 py-1 rounded-lg text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 flex items-center gap-1">
+        <span>🧱</span><span>พื้นผิวเรียบไร้แถบสี</span>
+      </button>
+      <button id="btnToggleLight" class="touch-btn shrink-0 px-2 py-1 rounded-lg text-[10px] font-semibold bg-slate-800 text-slate-300 border border-slate-700 flex items-center gap-1">
+        <span>💡</span><span>เล่นแสง/แฟลช</span>
+      </button>
+      <button id="btnToggleOcclude" class="touch-btn shrink-0 px-2 py-1 rounded-lg text-[10px] font-semibold bg-slate-800 text-slate-300 border border-slate-700 flex items-center gap-1">
+        <span>✋</span><span>มือบังตรงกลาง</span>
       </button>
     </div>
 
@@ -151,7 +163,7 @@
   <main id="canvasContainer" class="relative flex-1 w-full bg-black overflow-hidden flex items-center justify-center">
     <canvas id="mainCanvas" class="w-full h-full block"></canvas>
 
-    <!-- ปุ่มลอยมุมขวาบน: ปรับขนาดกรอบ ROI & รีเซ็ต -->
+    <!-- ปุ่มลอยมุมขวาบน -->
     <div class="absolute top-3 right-3 flex flex-col gap-2 z-10">
       <button id="btnZoomIn" aria-label="ขยายกรอบ ROI" class="touch-btn w-10 h-10 rounded-xl bg-slate-900/90 border border-slate-700 text-white font-mono-tech text-lg font-bold flex items-center justify-center active:bg-emerald-500 active:text-slate-950">
         +
@@ -168,7 +180,7 @@
     <div id="gestureHint" class="absolute top-3 left-3 bg-slate-950/85 border border-slate-800 rounded-lg px-2.5 py-1.5 text-[10px] text-slate-300 pointer-events-none transition-opacity duration-300 leading-relaxed">
       <div>☝️ ลากกรอบ: ย้ายตำแหน่ง</div>
       <div>👆👆 แตะ 2 ครั้ง: วาร์ปกรอบทันที</div>
-      <div>🤏 ถ่าง/หุบ 2 นิ้ว: ย่อ-ขยายกรอบ</div>
+      <div>🤏 ถ่าง/หุบ 2 นิ้ว: ขยายกรอบหลบสิ่งกีดขวาง</div>
     </div>
 
     <!-- Toast แจ้งเตือนสถานะสั้นๆ -->
@@ -185,17 +197,18 @@
     <!-- Compact 1-DOF Mechanism Visualizer -->
     <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 grid grid-cols-12 gap-3 items-center">
       
-      <!-- 2D Mini Linear Actuator Diagram (ซ้าย 4 คอลัมน์) -->
+      <!-- 2D Mini Linear Actuator Diagram -->
       <div class="col-span-4 h-14 bg-slate-900 rounded-lg border border-slate-800 relative flex items-center justify-center overflow-hidden">
         <canvas id="mechCanvas" width="120" height="56" class="w-full h-full"></canvas>
       </div>
 
-      <!-- Stroke Gauge & Auto-Detected Angle (ขวา 8 คอลัมน์) -->
+      <!-- Stroke Gauge & Auto-Detected Angle + Global Flow Dir -->
       <div class="col-span-8 flex flex-col gap-1.5">
         <div class="flex justify-between items-baseline">
           <div class="flex items-center gap-1.5">
-            <span class="text-xs text-slate-300 font-semibold">ระยะชัก (Stroke)</span>
+            <span class="text-xs text-slate-300 font-semibold">ระยะชัก</span>
             <span id="autoAxisBadge" class="text-[10px] font-mono-tech px-1.5 py-0.2 rounded bg-sky-500/15 text-sky-400 border border-sky-500/30">แกน 90°</span>
+            <span id="globalDirBadge" class="text-[10px] font-mono-tech px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">●</span>
           </div>
           <span class="font-mono-tech text-sm font-bold text-emerald-400"><span id="valStroke">0.0</span> <span class="text-[10px] text-slate-500 font-normal">/ 30.0 mm</span></span>
         </div>
@@ -205,7 +218,7 @@
       </div>
     </div>
 
-    <!-- Big Touch Buttons Grid (2 ปุ่มใหญ่กดง่าย ไม่ต้องเลือกมุมเองเพราะระบบจับทุกทิศอัตโนมัติ) -->
+    <!-- Big Touch Buttons Grid -->
     <div class="grid grid-cols-2 gap-2">
       <button id="btnInvert" class="touch-btn py-3 px-3 rounded-xl bg-slate-800 border border-slate-700 text-amber-300 font-semibold text-sm flex items-center justify-center gap-2">
         <span>⇄</span><span>กลับขั้วชักเข้า/ออก</span>
@@ -220,13 +233,15 @@
   <script>
     /**
      * ============================================================================
-     * 1-DOF OMNI-DIRECTIONAL STROKE TRACKER (ULTRA-FAST 1D INTEGRAL PROJECTION)
-     * - ยุบภาพ 48x48 เป็นโปรไฟล์ 1 มิติ (Row Profile & Column Profile)
-     *   ลดภาระ CPU ลงกว่า 10 เท่า วิ่ง 60-120 FPS นิ่งๆ และไม่มีอาการกระโดดข้ามปล้อง
-     * - Auto-Axis PCA / Dominant Motion Vector:
-     *   ตรวจจับทิศทางการชักอัตโนมัติทุกองศา (แนวตั้ง แนวนอน แนวเฉียง 360°)
-     * - Dynamic Asymmetric Peak Hold:
-     *   ปรับสเกลเข้าหา 0.0 - 30.0 mm อัตโนมัติทั้งจังหวะชักยาวและซอยถี่สั้นมาก
+     * 1-DOF GLOBAL-GUIDED HYBRID STROKE TRACKER
+     * ผสาน 3 เทคนิคทำงานร่วมกันในระดับ 60+ FPS:
+     * 1. Global Motion Flow & Energy Centroid (จับทิศทางการเคลื่อนไหวโดยรวมทั้งกรอบ):
+     *    คำนวณการไหลของความสว่างและศูนย์กลางพลังงานการเคลื่อนที่ภาพรวมเพื่อระบุ "ทิศทาง (+ / -)"
+     *    และ "แกนหลัก" ก่อน แล้วใช้เป็นตัวชี้นำ (Direction Gating) ป้องกันการจับผิดฝั่ง
+     * 2. Hybrid Spatial-Gradient + Shadow-Contour Profile:
+     *    ผสานทั้ง "ขอบวัตถุ" (ทนแสงแฟลช) และ "โปรไฟล์ความโค้งเงา" (จับติดแม้ขอบหัว-ท้ายหลุดนอกกรอบ)
+     * 3. AC-Coupled Zero-Drift Integrator + Fast-Adapting Peak Hold:
+     *    ป้องกันไม่ให้ค่าไหลค้างอยู่โซนบน (เช่น 18-25mm) ทำให้วิ่งเต็ม 0.0 - 30.0 mm เสมอ
      * ============================================================================
      */
 
@@ -257,20 +272,29 @@
     const valStroke = document.getElementById('valStroke');
     const barStroke = document.getElementById('barStroke');
     const autoAxisBadge = document.getElementById('autoAxisBadge');
+    const globalDirBadge = document.getElementById('globalDirBadge');
 
     const btnPause = document.getElementById('btnPause');
     const pauseIcon = document.getElementById('pauseIcon');
     const pauseLabel = document.getElementById('pauseLabel');
     const btnInvert = document.getElementById('btnInvert');
 
+    const btnTogglePlain = document.getElementById('btnTogglePlain');
+    const btnToggleLight = document.getElementById('btnToggleLight');
+    const btnToggleOcclude = document.getElementById('btnToggleOcclude');
+
     // --- State Management ---
     const state = {
       mode: 'sim',
-      simPreset: 0, // 0: Full, 1: Micro-Jab Fast, 2: Deep+Accel, 3: Angled Auto-Axis
+      simPreset: 0,
       simSpeed: 1.0,
       simPhase: 0,
       simPhaseBlend: 1.0,
       prevSimPreset: 0,
+
+      simPlainSurface: true,
+      simLightingFlicker: false,
+      simCenterOcclusion: false,
 
       isUserPaused: false,
       isDraggingROI: false,
@@ -282,20 +306,37 @@
       roi: {
         cx: 0.5,
         cy: 0.48,
-        sizePx: 152,
+        sizePx: 184,
         minSize: 70,
-        maxSize: 300
+        maxSize: 320
       },
 
       polarity: 1,
 
-      // 1D Integral Projection Buffers (ขนาดเพียง 48 ช่องต่อแกน!)
-      prevRowProf: null,
-      currRowProf: new Float32Array(48),
-      prevColProf: null,
-      currColProf: new Float32Array(48),
+      // Grayscale + Hybrid Profiles (48x48)
+      prevGray48: null,
+      currGray48: new Float32Array(48 * 48),
 
-      // Auto-Axis Principal Direction (จับทิศทางการเคลื่อนที่หลักอัตโนมัติ)
+      // Hybrid Feature 1: Spatial Gradient (ทนแสงวูบวาบ)
+      prevGradY: null,
+      currGradY: new Float32Array(48),
+      bgGradY: new Float32Array(48),
+      prevGradX: null,
+      currGradX: new Float32Array(48),
+      bgGradX: new Float32Array(48),
+
+      // Hybrid Feature 2: Zero-Mean Shadow Contour Profile (จับความโค้งเงาเมื่อขอบหลุดนอกกรอบ)
+      prevLumY: null,
+      currLumY: new Float32Array(48),
+      prevLumX: null,
+      currLumX: new Float32Array(48),
+
+      // Global Motion Flow Vector (ทิศทางเคลื่อนไหวโดยรวมทั้งกรอบ)
+      globalFlowX: 0,
+      globalFlowY: 0,
+      globalFlowDirSign: 0, // +1 = ชักขึ้น/ออก, -1 = ชักลง/เข้า, 0 = นิ่ง
+
+      // Auto-Axis Principal Direction
       covXX: 0.01,
       covYY: 1.0,
       covXY: 0.0,
@@ -303,19 +344,19 @@
       axisDirY: -1.0,
       detectedAngleDeg: 90,
 
-      // Stroke Kinematics
+      // AC-Coupled Zero-Drift Stroke Kinematics
       rawDisp: 0,
       prevVelocity: 0,
-      peakPos: 2.5,
-      peakNeg: -2.5,
-      minSpan: 1.6,
+      peakPos: 2.2,
+      peakNeg: -2.2,
+      minSpan: 1.5,
       strokeMM: 0.0,
 
-      // UI Throttle
       lastDomUpdate: 0,
       lastDisplayedFps: -1,
       lastDisplayedStroke: '',
       lastDisplayedAngle: -1,
+      lastDisplayedDir: '',
 
       lastFrameTime: performance.now(),
       fpsSmoothed: 60
@@ -327,7 +368,7 @@
         hint.style.opacity = '0';
         setTimeout(() => hint.remove(), 350);
       }
-    }, 5000);
+    }, 5500);
 
     // --- Safe Video Playback Helpers ---
     let playPromise = null;
@@ -372,17 +413,23 @@
     }
 
     function resetTrackingScale(notify = false) {
-      state.prevRowProf = null;
-      state.prevColProf = null;
+      state.prevGray48 = null;
+      state.prevGradY = null;
+      state.prevGradX = null;
+      state.prevLumY = null;
+      state.prevLumX = null;
+      state.bgGradY.fill(0);
+      state.bgGradX.fill(0);
       state.rawDisp = 0;
       state.prevVelocity = 0;
-      state.peakPos = 2.2;
-      state.peakNeg = -2.2;
-      // รีเซ็ตตัวเรียนรู้ทิศทางแกนอัตโนมัติให้พร้อมจับทิศใหม่ทันที
+      state.peakPos = 2.0;
+      state.peakNeg = -2.0;
       state.covXX = 0.05;
       state.covYY = 0.05;
       state.covXY = 0.0;
-      if (notify) showToast('รีเซ็ตสเกลและจับแกนทิศใหม่แล้ว', 'bg-amber-600/90');
+      state.globalFlowX = 0;
+      state.globalFlowY = 0;
+      if (notify) showToast('รีเซ็ตสเกลและทิศทางรวมแล้ว', 'bg-amber-600/90');
     }
 
     function buildSimBackgroundCache(w, h) {
@@ -394,7 +441,7 @@
       bgCacheCtx.fillStyle = bgGrad;
       bgCacheCtx.fillRect(0, 0, w, h);
 
-      bgCacheCtx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+      bgCacheCtx.strokeStyle = 'rgba(148, 163, 184, 0.07)';
       bgCacheCtx.lineWidth = 1;
       bgCacheCtx.beginPath();
       for (let gx = 0; gx < w; gx += 32) {
@@ -420,42 +467,38 @@
     resizeCanvas();
 
     // ============================================================================
-    // BUILT-IN 4-MODE CONTINUOUS SIMULATOR (รวมโหมดเอียงแกนทดสอบ Auto-Axis)
+    // REAL-WORLD STRESS-TEST SIMULATOR
     // ============================================================================
     function getSimulatedKinematics(preset, phase, out) {
       switch (preset) {
         case 0:
-          // ท่า 1: ชักเต็มช่วงแนวตั้ง
           out.x = 0;
-          out.y = Math.sin(phase * 2.4) * 55;
+          out.y = Math.sin(phase * 2.4) * 52;
           out.rot = 0;
           break;
         case 1:
-          // ท่า 2: ซอยถี่-ระยะสั้นมาก
           out.x = 0;
-          out.y = Math.sin(phase * 4.8) * 14;
+          out.y = Math.sin(phase * 4.8) * 15;
           out.rot = 0;
           break;
         case 2: {
-          // ท่า 3: เข้าสุด-ออกไม่สุด พร้อมเร่งปลาย
           const cycle = (phase * 0.55) % 1;
           let y = 0;
           if (cycle < 0.45) {
             const p = cycle / 0.45;
-            y = -65 * Math.pow(p, 1.85);
+            y = -62 * Math.pow(p, 1.85);
           } else if (cycle < 0.75) {
             const p = (cycle - 0.45) / 0.30;
-            y = -65 + 42 * Math.sin(p * Math.PI * 0.5);
+            y = -62 + 40 * Math.sin(p * Math.PI * 0.5);
           } else {
             const p = (cycle - 0.75) / 0.25;
-            y = -23 + 23 * Math.sin(p * Math.PI * 0.5);
+            y = -22 + 22 * Math.sin(p * Math.PI * 0.5);
           }
           out.x = 0; out.y = y; out.rot = 0;
           break;
         }
         case 3: {
-          // ท่า 4: มุมกล้องเอียง 55 องศา (ทดสอบระบบจับแกนอัตโนมัติทุกทิศ)
-          const s = Math.sin(phase * 2.5) * 54;
+          const s = Math.sin(phase * 2.5) * 52;
           const angleRad = (55 * Math.PI) / 180;
           out.x = Math.cos(angleRad) * s;
           out.y = -Math.sin(angleRad) * s;
@@ -496,133 +539,314 @@
       ctx.translate(cx, cy);
       if (rot !== 0) ctx.rotate(rot);
 
-      const shaftW = 76;
-      const shaftH = 220;
+      const shaftW = 74;
+      const shaftH = 190;
 
-      ctx.fillStyle = '#475569';
-      ctx.fillRect(-shaftW * 0.5, -shaftH * 0.5, shaftW, shaftH);
-      ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(-16, -shaftH * 0.5, 32, shaftH);
-      ctx.strokeStyle = '#94a3b8';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(-shaftW * 0.5, -shaftH * 0.5, shaftW, shaftH);
+      if (state.simPlainSurface) {
+        const cylGrad = ctx.createLinearGradient(-shaftW * 0.5, 0, shaftW * 0.5, 0);
+        cylGrad.addColorStop(0, '#52525b');
+        cylGrad.addColorStop(0.35, '#8e8e98');
+        cylGrad.addColorStop(0.7, '#71717a');
+        cylGrad.addColorStop(1, '#3f3f46');
 
-      // แถบมาร์คเกอร์ขนาดและสีไม่ซ้ำกันในแต่ละตำแหน่ง
-      const bandOffsets = [-82, -52, -24, 24, 54, 84];
-      const bandHeights = [14, 6, 12, 8, 16, 10];
-      const bandColors = ['#0f172a', '#f59e0b', '#0284c7', '#e11d48', '#0f172a', '#f59e0b'];
+        ctx.fillStyle = cylGrad;
+        ctx.beginPath();
+        ctx.roundRect(-shaftW * 0.5, -shaftH * 0.5, shaftW, shaftH, 28);
+        ctx.fill();
 
-      for (let i = 0; i < bandOffsets.length; i++) {
-        const yPos = bandOffsets[i];
-        const bh = bandHeights[i];
-        ctx.fillStyle = bandColors[i];
-        ctx.fillRect(-shaftW * 0.5 + 5, yPos - bh * 0.5, shaftW - 10, bh);
+        // ความโค้งเงาธรรมชาติบนพื้นผิวเรียบ
+        const vertShade = ctx.createLinearGradient(0, -shaftH * 0.5, 0, shaftH * 0.5);
+        vertShade.addColorStop(0, 'rgba(0, 0, 0, 0.22)');
+        vertShade.addColorStop(0.35, 'rgba(255, 255, 255, 0.06)');
+        vertShade.addColorStop(0.65, 'rgba(0, 0, 0, 0.05)');
+        vertShade.addColorStop(1, 'rgba(0, 0, 0, 0.28)');
+        ctx.fillStyle = vertShade;
+        ctx.beginPath();
+        ctx.roundRect(-shaftW * 0.5, -shaftH * 0.5, shaftW, shaftH, 28);
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-shaftW * 0.35, -18);
+        ctx.quadraticCurveTo(0, -10, shaftW * 0.35, -18);
+        ctx.moveTo(-shaftW * 0.35, 22);
+        ctx.quadraticCurveTo(0, 30, shaftW * 0.35, 22);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(-shaftW * 0.5, -shaftH * 0.5, shaftW, shaftH);
+        const bandOffsets = [-72, -42, -14, 18, 48, 76];
+        const bandHeights = [12, 6, 12, 8, 14, 10];
+        const bandColors = ['#0f172a', '#f59e0b', '#0284c7', '#e11d48', '#0f172a', '#f59e0b'];
+        for (let i = 0; i < bandOffsets.length; i++) {
+          ctx.fillStyle = bandColors[i];
+          ctx.fillRect(-shaftW * 0.5 + 5, bandOffsets[i] - bandHeights[i] * 0.5, shaftW - 10, bandHeights[i]);
+        }
       }
 
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(-shaftW * 0.5 + 4, -9, shaftW - 8, 18);
-      ctx.fillStyle = '#10b981';
-      ctx.beginPath();
-      ctx.arc(0, 0, 10, 0, Math.PI * 2);
-      ctx.fill();
-
       ctx.restore();
+
+      if (state.simCenterOcclusion) {
+        const occX = w * 0.5;
+        const occY = h * 0.48;
+        ctx.save();
+        ctx.fillStyle = '#b47b56';
+        ctx.strokeStyle = '#784b30';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(occX - 68, occY - 34, 136, 68, 22);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(67, 38, 20, 0.35)';
+        ctx.beginPath();
+        ctx.moveTo(occX - 55, occY - 11); ctx.lineTo(occX + 55, occY - 11);
+        ctx.moveTo(occX - 55, occY + 12); ctx.lineTo(occX + 55, occY + 12);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (state.simLightingFlicker) {
+        const t = performance.now() * 0.008;
+        const pulse = Math.sin(t * 2.3) * 0.5 + 0.5;
+        const sweepY = h * 0.25 + Math.sin(t * 1.1) * (h * 0.25);
+
+        if (pulse > 0.72) {
+          ctx.fillStyle = `rgba(255, 255, 255, ${(pulse - 0.72) * 1.4})`;
+          ctx.fillRect(0, 0, w, h);
+        }
+
+        const spotGrad = ctx.createRadialGradient(w * 0.5, sweepY, 10, w * 0.5, sweepY, 130);
+        spotGrad.addColorStop(0, 'rgba(255, 250, 220, 0.45)');
+        spotGrad.addColorStop(1, 'rgba(255, 250, 220, 0)');
+        ctx.fillStyle = spotGrad;
+        ctx.fillRect(0, 0, w, h);
+      }
     }
 
     // ============================================================================
-    // ULTRA-FAST 1D INTEGRAL PROJECTION + OMNI-DIRECTIONAL AUTO-AXIS ENGINE
+    // LAYER 1 & 2: GLOBAL OPTICAL FLOW DIRECTION + HYBRID GRADIENT-SHADOW MATCHING
     // ============================================================================
-    function extract1DProfiles(viewW, viewH) {
+    function extractHybridProfiles(viewW, viewH) {
       const roiX = state.roi.cx * viewW - state.roi.sizePx * 0.5;
       const roiY = state.roi.cy * viewH - state.roi.sizePx * 0.5;
       const roiS = state.roi.sizePx;
 
       procCtx.drawImage(mainCanvas, roiX, roiY, roiS, roiS, 0, 0, 48, 48);
       const data = procCtx.getImageData(0, 0, 48, 48).data;
+      const gray = state.currGray48;
 
-      const rowProf = state.currRowProf;
-      const colProf = state.currColProf;
-      colProf.fill(0);
+      for (let i = 0, j = 0; j < 2304; i += 4, j++) {
+        gray[j] = (77 * data[i] + 150 * data[i + 1] + 29 * data[i + 2]) >> 8;
+      }
 
-      // คำนวณผลรวมความสว่างตามแนวนอน (Row Profile -> จับการเคลื่อนที่แกน Y)
-      // และผลรวมตามแนวตั้ง (Col Profile -> จับการเคลื่อนที่แกน X) ในลูปเดียว
-      let idx = 0;
+      const gradY = state.currGradY;
+      const gradX = state.currGradX;
+      const lumY = state.currLumY;
+      const lumX = state.currLumX;
+
+      gradY.fill(0);
+      gradX.fill(0);
+      lumY.fill(0);
+      lumX.fill(0);
+
+      // 1) คำนวณ 1D Luminance Profile (สำหรับจับความโค้งเงาตรงกลางลำตัว)
+      let totalLum = 0;
       for (let y = 0; y < 48; y++) {
+        const row = y * 48;
         let rowSum = 0;
         for (let x = 0; x < 48; x++) {
-          const lum = (77 * data[idx] + 150 * data[idx + 1] + 29 * data[idx + 2]) >> 8;
-          rowSum += lum;
-          colProf[x] += lum;
-          idx += 4;
+          const v = gray[row + x];
+          rowSum += v;
+          lumX[x] += v;
         }
-        rowProf[y] = rowSum / 48;
+        lumY[y] = rowSum / 48;
+        totalLum += lumY[y];
       }
-      for (let x = 0; x < 48; x++) {
-        colProf[x] /= 48;
+      const meanFrameLum = totalLum / 48;
+      // ทำ Zero-Mean เพื่อตัดแสงแฟลช/สว่างรวมทั้งกรอบออก
+      for (let i = 0; i < 48; i++) {
+        lumY[i] -= meanFrameLum;
+        lumX[i] = (lumX[i] / 48) - meanFrameLum;
+      }
+
+      // 2) คำนวณ 1D Spatial Gradient (จับเส้นขอบวัตถุ ทนแสงวูบวาบ)
+      for (let y = 1; y < 47; y++) {
+        const rowUp = (y - 1) * 48;
+        const rowDn = (y + 1) * 48;
+        let edgeSum = 0;
+        for (let x = 2; x < 46; x++) {
+          const d = gray[rowDn + x] - gray[rowUp + x];
+          edgeSum += d < 0 ? -d : d;
+        }
+        gradY[y] = edgeSum / 44;
+      }
+      gradY[0] = gradY[1];
+      gradY[47] = gradY[46];
+
+      for (let y = 2; y < 46; y++) {
+        const row = y * 48;
+        for (let x = 1; x < 47; x++) {
+          const d = gray[row + x + 1] - gray[row + x - 1];
+          gradX[x] += d < 0 ? -d : d;
+        }
+      }
+      for (let x = 1; x < 47; x++) gradX[x] /= 44;
+      gradX[0] = gradX[1];
+      gradX[47] = gradX[46];
+
+      normalizeAndSuppressStatic(gradY, state.bgGradY);
+      normalizeAndSuppressStatic(gradX, state.bgGradX);
+    }
+
+    function normalizeAndSuppressStatic(grad, bgGrad) {
+      let maxVal = 0.001;
+      for (let i = 0; i < 48; i++) {
+        if (grad[i] > maxVal) maxVal = grad[i];
+      }
+      const scale = Math.min(12.0, 40.0 / maxVal);
+      for (let i = 0; i < 48; i++) {
+        const normVal = grad[i] * scale;
+        bgGrad[i] = bgGrad[i] * 0.94 + normVal * 0.06;
+        grad[i] = Math.max(0, normVal - bgGrad[i] * 0.72);
       }
     }
 
-    // ค้นหาระยะกระจัด 1 มิติ (1D Zero-Mean SAD + Sub-pixel Parabolic Interpolation)
-    function match1DProfile(prev, curr) {
+    // ชั้นที่ 1: คำนวณทิศทางการไหลของภาพโดยรวม (Global 2D Lucas-Kanade Optical Flow)
+    // ช่วยบอกทิศทางภาพรวม (+ หรือ -) ทั้งกรอบอย่างรวดเร็วและแม่นยำ
+    function computeGlobalOpticalFlow(prevG, currG) {
+      let sumIx2 = 0, sumIy2 = 0, sumIxIy = 0;
+      let sumIxIt = 0, sumIyIt = 0;
+
+      // สุ่มตัวอย่างทุกๆ 2 พิกเซล (22x22 = 484 จุด) เร็วระดับไมโครวินาที
+      for (let y = 4; y < 44; y += 2) {
+        const row = y * 48;
+        const rowUp = (y - 1) * 48;
+        const rowDn = (y + 1) * 48;
+        for (let x = 4; x < 44; x += 2) {
+          const idx = row + x;
+          const ix = 0.5 * (currG[idx + 1] - currG[idx - 1]);
+          const iy = 0.5 * (currG[rowDn + x] - currG[rowUp + x]);
+          const it = currG[idx] - prevG[idx];
+
+          // ตัดจุดที่เปลี่ยนแรงเกินไป (เช่น แสงแฟลชหรือขอบนิ้วบัง)
+          if (Math.abs(it) < 45) {
+            sumIx2 += ix * ix;
+            sumIy2 += iy * iy;
+            sumIxIy += ix * iy;
+            sumIxIt += ix * it;
+            sumIyIt += iy * it;
+          }
+        }
+      }
+
+      // แก้สมการ 2x2 Lucas-Kanade (ใส่ Regularization กันหารศูนย์เมื่อพื้นผิวเรียบมาก)
+      const reg = 25.0;
+      const a = sumIx2 + reg;
+      const b = sumIxIy;
+      const c = sumIy2 + reg;
+      const det = a * c - b * b;
+
+      if (det < 1e-3) return { vx: 0, vy: 0 };
+
+      const vx = -(c * sumIxIt - b * sumIyIt) / det;
+      const vy = -(a * sumIyIt - b * sumIxIt) / det;
+
+      return {
+        vx: Math.max(-14, Math.min(14, vx)),
+        vy: Math.max(-14, Math.min(14, vy))
+      };
+    }
+
+    // ชั้นที่ 2: จับระยะกระจัด 1D แบบ Hybrid (Gradient + Shadow Contour) พร้อม Direction Gating จาก Global Flow
+    function matchHybrid1D(prevGrad, currGrad, prevLum, currLum, globalHintShift) {
       const N = 48;
-      const R = 14; // รองรับการเคลื่อนที่เร็วสูงสุด ±14 px/frame ใน 48px
+      const R = 14;
       const start = R;
-      const end = N - R; // Template ยาว 20 ช่องเต็มแกน (ป้องกันการจับสลับปล้อง)
+      const end = N - R;
       const len = end - start;
       const invLen = 1 / len;
 
-      let sumC = 0;
-      for (let i = start; i < end; i++) sumC += curr[i];
-      const meanC = sumC * invLen;
+      let sumCG = 0;
+      for (let i = start; i < end; i++) sumCG += currGrad[i];
 
       let bestShift = 0;
-      let minSAD = Infinity;
-      let prevSAD = 0;
-      let nextSAD = 0;
-      let zeroSAD = 0;
+      let minTotalLoss = Infinity;
+      let zeroLoss = 0;
+      const lossArr = new Float32Array(R * 2 + 1);
+      const truncGrad = 14.0;
+      const truncLum = 18.0;
 
-      // เก็บค่า SAD ทั้งช่วง [-R, R] เพื่อทำ Sub-pixel
-      const sadArr = new Float32Array(R * 2 + 1);
+      // ตรวจสอบว่า Global Flow บอกทิศทางชัดเจนหรือไม่ (Direction Gating)
+      const hasStrongHint = Math.abs(globalHintShift) > 0.45;
+      const hintDir = Math.sign(globalHintShift);
 
       for (let s = -R; s <= R; s++) {
-        let sumP = 0;
-        for (let i = start; i < end; i++) sumP += prev[i - s];
-        const bias = meanC - sumP * invLen;
+        // 1) Loss จาก Spatial Gradient (เส้นขอบ)
+        let sumPG = 0;
+        for (let i = start; i < end; i++) sumPG += prevGrad[i - s];
+        const ratio = (sumPG > 0.1) ? Math.max(0.5, Math.min(2.0, sumCG / sumPG)) : 1.0;
 
-        let sad = 0;
+        let gradLoss = 0;
         for (let i = start; i < end; i++) {
-          const d = curr[i] - prev[i - s] - bias;
-          sad += d < 0 ? -d : d;
+          const d = currGrad[i] - prevGrad[i - s] * ratio;
+          const absD = d < 0 ? -d : d;
+          gradLoss += absD > truncGrad ? truncGrad : absD;
         }
-        const avgSad = sad * invLen;
-        sadArr[s + R] = avgSad;
+        gradLoss *= invLen;
 
-        if (s === 0) zeroSAD = avgSad;
-        if (avgSad < minSAD) {
-          minSAD = avgSad;
+        // 2) Loss จาก Shadow Contour (ความโค้งเงาตรงกลาง ช่วยเวลาขอบหัว-ท้ายหลุดนอกกรอบ)
+        let lumLoss = 0;
+        for (let i = start; i < end; i++) {
+          const d = currLum[i] - prevLum[i - s];
+          const absD = d < 0 ? -d : d;
+          lumLoss += absD > truncLum ? truncLum : absD;
+        }
+        lumLoss *= invLen;
+
+        // ผสานคะแนน Gradient (70%) + Shadow Contour (30%)
+        let combinedLoss = gradLoss * 0.70 + lumLoss * 0.30;
+
+        // 3) Direction Gating Penalty: ถ้าทิศสวนทางกับ Global Flow โดยรวม ให้บวกค่าปรับ (Penalty)
+        // เพื่อไม่ให้กระโดดไปจับฝั่งตรงข้ามเมื่อพื้นผิวเรียบ
+        if (hasStrongHint && s !== 0 && Math.sign(s) !== hintDir) {
+          combinedLoss += 1.8;
+        }
+
+        lossArr[s + R] = combinedLoss;
+        if (s === 0) zeroLoss = combinedLoss;
+        if (combinedLoss < minTotalLoss) {
+          minTotalLoss = combinedLoss;
           bestShift = s;
         }
       }
 
-      if (minSAD > 52.0) {
+      if (minTotalLoss > 13.5) {
         return { valid: false, shift: 0 };
       }
 
-      // Sub-pixel Interpolation
+      // Sub-pixel Parabolic Interpolation
       let subShift = bestShift;
       const idx = bestShift + R;
       if (bestShift > -R && bestShift < R) {
-        const c = sadArr[idx];
-        const l = sadArr[idx - 1];
-        const r = sadArr[idx + 1];
+        const c = lossArr[idx];
+        const l = lossArr[idx - 1];
+        const r = lossArr[idx + 1];
         const denom = 2 * (l - 2 * c + r);
         if (Math.abs(denom) > 1e-5) {
           subShift += Math.max(-0.5, Math.min(0.5, (l - r) / denom));
         }
       }
 
-      // Deadzone ตัดสัญญาณสั่นระดับเล็กมาก
-      if (Math.abs(subShift) < 0.35 && (zeroSAD - minSAD) < 0.15) {
+      // หากขอบหัว-ท้ายหลุดนอกกรอบจน subShift เป็น 0 แต่ Global Flow ยังเคลื่อนที่ต่อเนื่อง
+      // ให้ดึงความเร็วจาก Global Flow มาช่วยประคองช่วงปลายชักให้ถึงสุดขอบ 0 และ 30 mm
+      if (Math.abs(subShift) < 0.25 && Math.abs(globalHintShift) > 0.6) {
+        subShift = globalHintShift * 0.85;
+      }
+
+      // Deadzone Filter
+      if (Math.abs(subShift) < 0.30 && (zeroLoss - minTotalLoss) < 0.10 && Math.abs(globalHintShift) < 0.35) {
         subShift = 0;
       }
 
@@ -632,20 +856,32 @@
     function processOmniMotionTracking(viewW, viewH, dt) {
       if (state.isUserPaused || state.isDraggingROI || state.isPinching) return;
 
-      extract1DProfiles(viewW, viewH);
+      extractHybridProfiles(viewW, viewH);
 
-      if (!state.prevRowProf || !state.prevColProf) {
-        state.prevRowProf = new Float32Array(state.currRowProf);
-        state.prevColProf = new Float32Array(state.currColProf);
+      if (!state.prevGray48 || !state.prevGradY || !state.prevGradX) {
+        state.prevGray48 = new Float32Array(state.currGray48);
+        state.prevGradY = new Float32Array(state.currGradY);
+        state.prevGradX = new Float32Array(state.currGradX);
+        state.prevLumY = new Float32Array(state.currLumY);
+        state.prevLumX = new Float32Array(state.currLumX);
         return;
       }
 
-      const resY = match1DProfile(state.prevRowProf, state.currRowProf);
-      const resX = match1DProfile(state.prevColProf, state.currColProf);
+      // ชั้นที่ 1: จับการเคลื่อนไหวโดยรวมทั้งกรอบ (Global Optical Flow)
+      const gFlow = computeGlobalOpticalFlow(state.prevGray48, state.currGray48);
+      state.globalFlowX = state.globalFlowX * 0.4 + gFlow.vx * 0.6;
+      state.globalFlowY = state.globalFlowY * 0.4 + gFlow.vy * 0.6;
+
+      // ชั้นที่ 2: จับระยะละเอียดแบบ Hybrid โดยใช้ Global Flow เป็นตัวชี้นำทิศทาง
+      const resY = matchHybrid1D(state.prevGradY, state.currGradY, state.prevLumY, state.currLumY, state.globalFlowY);
+      const resX = matchHybrid1D(state.prevGradX, state.currGradX, state.prevLumX, state.currLumX, state.globalFlowX);
 
       if (!resX.valid || !resY.valid) {
-        state.prevRowProf.set(state.currRowProf);
-        state.prevColProf.set(state.currColProf);
+        state.prevGray48.set(state.currGray48);
+        state.prevGradY.set(state.currGradY);
+        state.prevGradX.set(state.currGradX);
+        state.prevLumY.set(state.currLumY);
+        state.prevLumX.set(state.currLumX);
         showToast('SCENE-CUT GUARD: ข้ามเฟรมกระโดด', 'bg-rose-600/90');
         return;
       }
@@ -653,19 +889,17 @@
       const dx = resX.shift;
       const dy = resY.shift;
 
-      // ------------------------------------------------------------------------
-      // OMNI-DIRECTIONAL AUTO-AXIS (Online PCA / Covariance Eigen-Vector)
-      // เรียนรู้ทิศทางการชักหลักอัตโนมัติ ไม่ว่าจะเอียงซ้าย ขวา หรือเฉียงมุมไหน
-      // ------------------------------------------------------------------------
-      const motionMagSq = dx * dx + dy * dy;
-      if (motionMagSq > 0.25) {
-        // อัปเดต Covariance Matrix แบบ Exponential Moving Average
-        const decay = 0.96;
-        state.covXX = state.covXX * decay + dx * dx;
-        state.covYY = state.covYY * decay + dy * dy;
-        state.covXY = state.covXY * decay + dx * dy;
+      // OMNI-DIRECTIONAL AUTO-AXIS (ผสานเวกเตอร์จากทั้ง Hybrid และ Global Flow)
+      const combX = dx * 0.7 + state.globalFlowX * 0.3;
+      const combY = dy * 0.7 + state.globalFlowY * 0.3;
+      const motionMagSq = combX * combX + combY * combY;
 
-        // คำนวณ Principal Eigenvector 2x2 (ทิศทางที่พลังงานการเคลื่อนที่สูงสุด)
+      if (motionMagSq > 0.22) {
+        const decay = 0.96;
+        state.covXX = state.covXX * decay + combX * combX;
+        state.covYY = state.covYY * decay + combY * combY;
+        state.covXY = state.covXY * decay + combX * combY;
+
         const trace = state.covXX + state.covYY;
         const diff = state.covXX - state.covYY;
         const disc = Math.hypot(diff, 2 * state.covXY);
@@ -679,54 +913,57 @@
           vx /= vLen;
           vy /= vLen;
 
-          // รักษาความต่อเนื่องของขั้วเวกเตอร์ (ไม่ให้พลิกกลับด้านเอง 180° ระหว่างชัก)
           if (vx * state.axisDirX + vy * state.axisDirY < 0) {
             vx = -vx;
             vy = -vy;
           }
 
-          // ปรับแกนหมุนตามอย่างนุ่มนวล
           state.axisDirX = state.axisDirX * 0.85 + vx * 0.15;
           state.axisDirY = state.axisDirY * 0.85 + vy * 0.15;
           const norm = Math.hypot(state.axisDirX, state.axisDirY) || 1;
           state.axisDirX /= norm;
           state.axisDirY /= norm;
 
-          // แปลงเป็นองศาสำหรับแสดงผล (0° = ขวา, 90° = บน, 180° = ซ้าย)
           let deg = Math.round((Math.atan2(-state.axisDirY, state.axisDirX) * 180) / Math.PI);
           if (deg < 0) deg += 360;
           state.detectedAngleDeg = deg;
         }
       }
 
-      // ฉายเวกเตอร์การเคลื่อนที่ (dx, dy) ลงบนแกนหลักที่ระบบจับได้อัตโนมัติ
+      // คำนวณความเร็วสุทธิตามแกนหลัก
       let vPrimary = (dx * state.axisDirX + dy * state.axisDirY) * state.polarity;
 
-      // Slew-Rate / Jump Outlier Limiter ป้องกันค่ากระโดดข้ามปล้อง
+      // อัปเดตตัวบอกทิศทางภาพรวม (+1 ชักขึ้น/ออก, -1 ชักลง/เข้า, 0 นิ่ง)
+      if (vPrimary > 0.35) state.globalFlowDirSign = 1;
+      else if (vPrimary < -0.35) state.globalFlowDirSign = -1;
+      else state.globalFlowDirSign = 0;
+
+      // Slew-Rate / Jump Outlier Limiter
       const velDiff = vPrimary - state.prevVelocity;
-      const maxAccel = 8.0;
+      const maxAccel = 8.5;
       if (Math.abs(velDiff) > maxAccel) {
         vPrimary = state.prevVelocity + Math.sign(velDiff) * maxAccel;
       }
       state.prevVelocity = vPrimary;
 
-      // สะสมระยะกระจัด 1-DOF
-      state.rawDisp = state.rawDisp * 0.996 + vPrimary;
+      // ชั้นที่ 3: AC-Coupled Zero-Drift Integrator
+      // ป้องกันค่าไหลหนีศูนย์ไปค้างอยู่โซนบน (18.6 - 25.5mm) โดยดึงจุดสมดุลกลับเข้ากึ่งกลางอัตโนมัติ
+      state.rawDisp = state.rawDisp * 0.968 + vPrimary;
 
-      // Dynamic Asymmetric Peak Hold
+      // Fast-Adapting Asymmetric Peak Hold (บีบกรอบเข้าหาช่วงชักจริงให้เต็ม 0.0 - 30.0 mm เสมอ)
       const currentSpan = state.peakPos - state.peakNeg;
-      const dynamicDecay = Math.max(0.35, currentSpan * 0.18) * dt;
+      const dynamicDecay = Math.max(0.55, currentSpan * 0.35) * dt;
 
       if (state.rawDisp > state.peakPos) {
         state.peakPos = state.rawDisp;
       } else {
-        state.peakPos = Math.max(state.rawDisp + 0.25, state.peakPos - dynamicDecay);
+        state.peakPos = Math.max(state.rawDisp + 0.15, state.peakPos - dynamicDecay);
       }
 
       if (state.rawDisp < state.peakNeg) {
         state.peakNeg = state.rawDisp;
       } else {
-        state.peakNeg = Math.min(state.rawDisp - 0.25, state.peakNeg + dynamicDecay);
+        state.peakNeg = Math.min(state.rawDisp - 0.15, state.peakNeg + dynamicDecay);
       }
 
       let span = state.peakPos - state.peakNeg;
@@ -737,15 +974,18 @@
         span = state.minSpan;
       }
 
-      // Adaptive Smoothing (ลื่นไหลตอนนิ่ง และตอบสนองไวตอนชักเร็ว)
-      const speedNorm = Math.min(1.0, Math.abs(vPrimary) / 2.8);
-      const alpha = 0.58 + 0.34 * speedNorm;
+      const speedNorm = Math.min(1.0, Math.abs(vPrimary) / 2.5);
+      const alpha = 0.62 + 0.33 * speedNorm;
 
       const normStroke = Math.max(0, Math.min(1, (state.rawDisp - state.peakNeg) / span));
       state.strokeMM += (normStroke * 30.0 - state.strokeMM) * alpha;
 
-      state.prevRowProf.set(state.currRowProf);
-      state.prevColProf.set(state.currColProf);
+      // บันทึกเฟรมปัจจุบันเป็นเฟรมอ้างอิงถัดไป
+      state.prevGray48.set(state.currGray48);
+      state.prevGradY.set(state.currGradY);
+      state.prevGradX.set(state.currGradX);
+      state.prevLumY.set(state.currLumY);
+      state.prevLumX.set(state.currLumX);
     }
 
     // ============================================================================
@@ -765,7 +1005,6 @@
       ctx.lineWidth = state.isDraggingROI ? 3 : 2;
       ctx.strokeRect(x, y, s, s);
 
-      // L-Brackets มุมกรอบ
       const bLen = Math.min(16, s * 0.22);
       ctx.lineWidth = 3.5;
       ctx.beginPath();
@@ -775,7 +1014,7 @@
       ctx.moveTo(x + bLen, y + s); ctx.lineTo(x, y + s); ctx.lineTo(x, y + s - bLen);
       ctx.stroke();
 
-      // เส้นแกนและลูกศรหมุนตามทิศทางการชักจริง (Auto-Axis Vector)
+      // เส้นแกนหลัก (สีฟ้า)
       const arrowLen = s * 0.38;
       const dx = state.axisDirX * arrowLen * state.polarity;
       const dy = state.axisDirY * arrowLen * state.polarity;
@@ -798,6 +1037,24 @@
       ctx.lineTo(tipX - 9 * Math.cos(headAngle + 0.52), tipY - 9 * Math.sin(headAngle + 0.52));
       ctx.closePath();
       ctx.fill();
+
+      // เวกเตอร์การเคลื่อนไหวโดยรวมแบบเรียลไทม์ (Global Flow Vector - สีเหลืองอำพันตรงกลาง)
+      if (!paused && (Math.abs(state.globalFlowX) > 0.25 || Math.abs(state.globalFlowY) > 0.25)) {
+        const gScale = 6.5;
+        const gx = Math.max(-s * 0.35, Math.min(s * 0.35, state.globalFlowX * gScale));
+        const gy = Math.max(-s * 0.35, Math.min(s * 0.35, state.globalFlowY * gScale));
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + gx, cy + gy);
+        ctx.stroke();
+
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(cx + gx, cy + gy, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     function drawMechanismVisualizer() {
@@ -808,21 +1065,18 @@
 
       const centerY = h * 0.5;
 
-      // ตัวเรือนกระบอกสูบ (Housing)
       mechCtx.fillStyle = '#334155';
       mechCtx.fillRect(8, centerY - 12, 24, 24);
       mechCtx.strokeStyle = '#64748b';
       mechCtx.lineWidth = 1;
       mechCtx.strokeRect(8, centerY - 12, 24, 24);
 
-      // ก้านชักเข้า-ออก (Linear Piston Rod 0-30mm)
       const extPx = (state.strokeMM / 30.0) * 58;
       const headX = 38 + extPx;
 
       mechCtx.fillStyle = '#10b981';
       mechCtx.fillRect(32, centerY - 4, headX - 32, 8);
 
-      // หัวลูกสูบ (Actuator Head)
       mechCtx.fillStyle = '#38bdf8';
       mechCtx.beginPath();
       mechCtx.roundRect(headX - 5, centerY - 10, 10, 20, 3);
@@ -847,6 +1101,17 @@
         if (state.detectedAngleDeg !== state.lastDisplayedAngle) {
           autoAxisBadge.textContent = `แกน ${state.detectedAngleDeg}°`;
           state.lastDisplayedAngle = state.detectedAngleDeg;
+        }
+
+        const dirSymbol = state.globalFlowDirSign > 0 ? '▲ ออก' : (state.globalFlowDirSign < 0 ? '▼ เข้า' : '● นิ่ง');
+        if (dirSymbol !== state.lastDisplayedDir) {
+          globalDirBadge.textContent = dirSymbol;
+          globalDirBadge.className = state.globalFlowDirSign > 0
+            ? 'text-[10px] font-mono-tech px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+            : state.globalFlowDirSign < 0
+              ? 'text-[10px] font-mono-tech px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40'
+              : 'text-[10px] font-mono-tech px-1.5 py-0.2 rounded bg-slate-800 text-slate-400 border border-slate-700';
+          state.lastDisplayedDir = dirSymbol;
         }
 
         const intFps = Math.round(state.fpsSmoothed);
@@ -907,7 +1172,7 @@
     let dragOffsetX = 0;
     let dragOffsetY = 0;
     let initialPinchDist = 0;
-    let initialPinchSize = 152;
+    let initialPinchSize = 184;
     let lastTapTime = 0;
     let lastTapX = 0;
     let lastTapY = 0;
@@ -1051,8 +1316,31 @@
     });
 
     // ============================================================================
-    // UI BUTTON CONTROLS
+    // UI BUTTON CONTROLS & STRESS TEST TOGGLES
     // ============================================================================
+    function toggleStressButton(btn, isActive, activeClass) {
+      btn.className = isActive
+        ? `touch-btn shrink-0 px-2 py-1 rounded-lg text-[10px] font-semibold ${activeClass} flex items-center gap-1`
+        : 'touch-btn shrink-0 px-2 py-1 rounded-lg text-[10px] font-semibold bg-slate-800 text-slate-300 border border-slate-700 flex items-center gap-1';
+    }
+
+    btnTogglePlain.addEventListener('click', () => {
+      state.simPlainSurface = !state.simPlainSurface;
+      toggleStressButton(btnTogglePlain, state.simPlainSurface, 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/50');
+      resetTrackingScale(false);
+    });
+
+    btnToggleLight.addEventListener('click', () => {
+      state.simLightingFlicker = !state.simLightingFlicker;
+      toggleStressButton(btnToggleLight, state.simLightingFlicker, 'bg-amber-500/20 text-amber-300 border border-amber-500/50');
+    });
+
+    btnToggleOcclude.addEventListener('click', () => {
+      state.simCenterOcclusion = !state.simCenterOcclusion;
+      toggleStressButton(btnToggleOcclude, state.simCenterOcclusion, 'bg-rose-500/20 text-rose-300 border border-rose-500/50');
+      resetTrackingScale(false);
+    });
+
     function setSimulationSpeed(newSpeed) {
       const clamped = Math.max(0.3, Math.min(10.0, parseFloat(newSpeed) || 1.0));
       state.simSpeed = clamped;
@@ -1126,13 +1414,13 @@
     });
 
     document.getElementById('btnZoomIn').addEventListener('click', () => {
-      state.roi.sizePx = Math.min(state.roi.maxSize, state.roi.sizePx + 20);
+      state.roi.sizePx = Math.min(state.roi.maxSize, state.roi.sizePx + 22);
       clampROI(state.viewW, state.viewH);
       resetTrackingScale(false);
     });
 
     document.getElementById('btnZoomOut').addEventListener('click', () => {
-      state.roi.sizePx = Math.max(state.roi.minSize, state.roi.sizePx - 20);
+      state.roi.sizePx = Math.max(state.roi.minSize, state.roi.sizePx - 22);
       clampROI(state.viewW, state.viewH);
       resetTrackingScale(false);
     });
