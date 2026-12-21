@@ -43,8 +43,9 @@
 
     <!-- Canvas Container -->
     <div class="relative w-full aspect-video bg-black rounded-lg overflow-hidden flex items-center justify-center">
-      <video id="vid" class="hidden" loop muted playsinline></video>
-      <canvas id="view" class="w-full h-full object-contain cursor-crosshair"></canvas>
+      <!-- Keep video rendered off-screen with 1px size so Chrome always decodes frames -->
+      <video id="vid" class="fixed -left-[9999px] w-px h-px opacity-0 pointer-events-none" loop muted playsinline></video>
+      <canvas id="view" width="640" height="360" class="w-full h-full object-contain cursor-crosshair"></canvas>
       <div id="pauseBadge" class="hidden absolute top-2 right-2 bg-amber-500 text-slate-950 font-bold text-xs px-2.5 py-1 rounded">
         PAUSED (กำลังย้ายกรอบ / หยุดชั่วคราว)
       </div>
@@ -132,7 +133,7 @@ let roi = { x: 0.34, y: 0.22, w: 0.32, h: 0.56 };
 let prevGray = null, rawPos = 0, rawTwist = 0;
 let maxPeak = 14, minPeak = -14;
 let outThrust = 0, outTwist = 90, outSpeed = 0;
-let playPromise = null;
+let playPromise = null, videoUrl = null;
 
 // UI & Hotkeys
 document.querySelectorAll('.sim-btn').forEach(btn => {
@@ -210,18 +211,15 @@ view.addEventListener('wheel', e => {
   roi.x = Math.min(1 - roi.w, roi.x); roi.y = Math.min(1 - roi.h, roi.y);
 });
 
-// Safe Video Play/Pause Helper (prevents AbortError)
+// Safe Video Play/Pause Helper
 async function safePlayVideo() {
   try {
     playPromise = vid.play();
     if (playPromise !== undefined) await playPromise;
-  } catch (err) {
-    // Ignore interrupted play errors when switching sources quickly
-  } finally {
+  } catch (err) {} finally {
     playPromise = null;
   }
 }
-
 function safePauseVideo() {
   if (playPromise !== null) {
     playPromise.then(() => vid.pause()).catch(() => {});
@@ -250,17 +248,19 @@ async function startScreen() {
 async function loadVideo(e) {
   const file = e.target.files[0]; if (!file) return;
   safePauseVideo();
+  if (videoUrl) URL.revokeObjectURL(videoUrl);
+  videoUrl = URL.createObjectURL(file);
   vid.srcObject = null;
-  vid.src = URL.createObjectURL(file);
-  vid.load();
+  vid.src = videoUrl;
   setMode('video');
-  await safePlayVideo();
+  vid.onloadeddata = () => safePlayVideo();
   e.target.value = '';
 }
 
-// Built-in Motion Simulator (Continuous phase transitions without frame jumps)
+// Built-in Motion Simulator
 function drawSim(t) {
-  const W = view.width = 640, H = view.height = 360;
+  const W = 640, H = 360;
+  if (view.width !== W || view.height !== H) { view.width = W; view.height = H; }
   ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, W, H);
   ctx.strokeStyle = '#334155'; ctx.lineWidth = 1;
   for(let i=0; i<W; i+=40) { ctx.beginPath(); ctx.moveTo(i,0); ctx.lineTo(i,H); ctx.stroke(); }
@@ -384,11 +384,19 @@ let lastT = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
 
+  // ALWAYS clear canvas at start of every frame to prevent ghost trails
+  ctx.clearRect(0, 0, view.width, view.height);
+
   if (mode === 'sim') {
     drawSim(now / 1000);
   } else if (vid.readyState >= 2) {
-    view.width = vid.videoWidth || 640; view.height = vid.videoHeight || 360;
-    ctx.drawImage(vid, 0, 0, view.width, view.height);
+    const vw = vid.videoWidth || 640, vh = vid.videoHeight || 360;
+    if (view.width !== vw || view.height !== vh) { view.width = vw; view.height = vh; }
+    ctx.drawImage(vid, 0, 0, vw, vh);
+  } else {
+    ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, view.width, view.height);
+    ctx.fillStyle = '#94a3b8'; ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('กำลังโหลดวิดีโอ...', view.width / 2, view.height / 2);
   }
 
   const move = trackDisplacement();
