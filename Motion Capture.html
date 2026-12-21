@@ -132,6 +132,7 @@ let roi = { x: 0.34, y: 0.22, w: 0.32, h: 0.56 };
 let prevGray = null, rawPos = 0, rawTwist = 0;
 let maxPeak = 14, minPeak = -14;
 let outThrust = 0, outTwist = 90, outSpeed = 0;
+let playPromise = null;
 
 // UI & Hotkeys
 document.querySelectorAll('.sim-btn').forEach(btn => {
@@ -209,21 +210,52 @@ view.addEventListener('wheel', e => {
   roi.x = Math.min(1 - roi.w, roi.x); roi.y = Math.min(1 - roi.h, roi.y);
 });
 
+// Safe Video Play/Pause Helper (prevents AbortError)
+async function safePlayVideo() {
+  try {
+    playPromise = vid.play();
+    if (playPromise !== undefined) await playPromise;
+  } catch (err) {
+    // Ignore interrupted play errors when switching sources quickly
+  } finally {
+    playPromise = null;
+  }
+}
+
+function safePauseVideo() {
+  if (playPromise !== null) {
+    playPromise.then(() => vid.pause()).catch(() => {});
+  } else if (!vid.paused) {
+    vid.pause();
+  }
+}
+
 // Video Sources
 function setMode(m) {
-  mode = m; vid.pause();
+  mode = m;
+  if (m === 'sim') safePauseVideo();
   document.getElementById('simBar').classList.toggle('hidden', m !== 'sim');
+  document.getElementById('btnSim').className = m === 'sim' ? 'px-3 py-1.5 rounded-lg bg-indigo-600 font-medium' : 'px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600';
   resetPeaks();
 }
 async function startScreen() {
   try {
     const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 60 } });
-    vid.srcObject = stream; await vid.play(); setMode('video');
+    safePauseVideo();
+    vid.srcObject = stream;
+    setMode('video');
+    await safePlayVideo();
   } catch (err) {}
 }
-function loadVideo(e) {
+async function loadVideo(e) {
   const file = e.target.files[0]; if (!file) return;
-  vid.srcObject = null; vid.src = URL.createObjectURL(file); vid.play(); setMode('video');
+  safePauseVideo();
+  vid.srcObject = null;
+  vid.src = URL.createObjectURL(file);
+  vid.load();
+  setMode('video');
+  await safePlayVideo();
+  e.target.value = '';
 }
 
 // Built-in Motion Simulator (Continuous phase transitions without frame jumps)
@@ -237,14 +269,11 @@ function drawSim(t) {
   if (simType === 'full') {
     py = H/2 - 15 + Math.sin(t * 5) * 65;
   } else if (simType === 'tip') {
-    // Seamless transition: 2 full strokes down to bottom, then rapid short strokes at bottom
-    const period = (Math.PI * 4) / 5; // exact duration for 2 full sine cycles
+    const period = (Math.PI * 4) / 5;
     const u = t % (period + 2.0);
     if (u < period) {
-      // Ends smoothly at u = period where -cos(5*u) = -1 -> py = H/2 + 50 (deepest point)
       py = (H/2 - 15) - Math.cos(u * 5) * 65;
     } else {
-      // Starts smoothly from py = H/2 + 50 and pulses rapidly near bottom
       const fastT = u - period;
       py = (H/2 + 50) - (1 - Math.cos(fastT * 18)) * 16;
     }
@@ -304,7 +333,6 @@ function trackDisplacement() {
     }
   }
 
-  // Scene-cut / sudden jump guard: ignore single-frame jump if average pixel error is too high
   prevGray = gray;
   if (minSad / samples > 38) return { dx: 0, dy: 0 };
 
