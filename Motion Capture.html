@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2-DOF ROI Motion Tracker</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { background: #0f172a; color: #f8fafc; font-family: system-ui, sans-serif; }
+  canvas { touch-action: none; }
+</style>
+</head>
+<body class="min-h-screen flex flex-col p-3 gap-3 select-none">
+
+<!-- Header -->
+<header class="flex flex-wrap items-center justify-between gap-2 bg-slate-800/80 p-3 rounded-xl border border-slate-700">
+  <div class="flex items-center gap-2">
+    <span class="w-3 h-3 rounded-full bg-emerald-400 animate-pulse"></span>
+    <h1 class="font-bold text-sm sm:text-base">2-DOF ROI Tracker <span class="text-xs text-slate-400 font-normal">(ชัก 30mm + บิดไป-กลับ)</span></h1>
+  </div>
+  <div class="flex flex-wrap gap-1.5 text-xs">
+    <button onclick="setMode('sim')" id="btnSim" class="px-3 py-1.5 rounded-lg bg-indigo-600 font-medium">โหมดจำลองในตัว</button>
+    <button onclick="startScreen()" id="btnScreen" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600">จับภาพหน้าจอ</button>
+    <label class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 cursor-pointer">
+      เปิดไฟล์วิดีโอ<input type="file" accept="video/*" class="hidden" onchange="loadVideo(event)">
+    </label>
+  </div>
+</header>
+
+<!-- Main Layout -->
+<main class="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1">
+  
+  <!-- Left: Video / Canvas Area -->
+  <div class="lg:col-span-8 flex flex-col gap-2 bg-slate-900 rounded-xl border border-slate-800 p-2 relative">
+    <!-- Sim Patterns Bar -->
+    <div id="simBar" class="flex flex-wrap items-center gap-1.5 text-xs bg-slate-800/60 p-2 rounded-lg">
+      <span class="text-slate-400 mr-1">ท่าจำลอง:</span>
+      <button data-sim="full" class="sim-btn px-2.5 py-1 rounded bg-indigo-600 font-medium">1. เต็มช่วง (0-30mm)</button>
+      <button data-sim="tip" class="sim-btn px-2.5 py-1 rounded bg-slate-700 hover:bg-slate-600">2. เข้าสุด-ออกไม่สุด+เร่ง</button>
+      <button data-sim="sway" class="sim-btn px-2.5 py-1 rounded bg-slate-700 hover:bg-slate-600">3. ชักพร้อมบิดซ้าย-ขวา</button>
+      <button data-sim="side" class="sim-btn px-2.5 py-1 rounded bg-slate-700 hover:bg-slate-600">4. มุมด้านข้าง (ซ้าย-ขวา)</button>
+    </div>
+
+    <!-- Canvas Container -->
+    <div class="relative w-full aspect-video bg-black rounded-lg overflow-hidden flex items-center justify-center">
+      <video id="vid" class="hidden" loop muted playsinline></video>
+      <canvas id="view" class="w-full h-full object-contain cursor-crosshair"></canvas>
+      <div id="pauseBadge" class="hidden absolute top-2 right-2 bg-amber-500 text-slate-950 font-bold text-xs px-2.5 py-1 rounded">
+        PAUSED (กำลังย้ายกรอบ / หยุดชั่วคราว)
+      </div>
+    </div>
+
+    <!-- Hotkeys & Quick Direction -->
+    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300 bg-slate-800/50 p-2 rounded-lg">
+      <div class="flex flex-wrap items-center gap-1">
+        <span class="text-slate-400">ทิศทางเข้า-ออก:</span>
+        <button onclick="setAxis(90, false)" id="ax90" class="ax-btn px-2 py-1 rounded bg-emerald-600 text-white font-bold">↑↓ ตั้ง (W)</button>
+        <button onclick="setAxis(0, false)" id="ax0" class="ax-btn px-2 py-1 rounded bg-slate-700">→ ข้างขวา (D)</button>
+        <button onclick="setAxis(0, true)" id="ax180" class="ax-btn px-2 py-1 rounded bg-slate-700">← ข้างซ้าย (A)</button>
+        <button onclick="setAxis(45, false)" id="ax45" class="ax-btn px-2 py-1 rounded bg-slate-700">↗↙ เฉียง (Q)</button>
+        <button onclick="toggleInvert()" id="btnInv" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600">สลับขั้ว (I)</button>
+      </div>
+      <div class="text-slate-400">ลากกรอบ = ย้าย | คลิกขวา = วาร์ป | ลูกกลิ้ง = ย่อ-ขยาย | Space = หยุด</div>
+    </div>
+  </div>
+
+  <!-- Right: Controls & 2-DOF Actuator Preview -->
+  <div class="lg:col-span-4 flex flex-col gap-3">
+    
+    <!-- Sliders -->
+    <div class="bg-slate-800/80 p-3 rounded-xl border border-slate-700 flex flex-col gap-2.5 text-xs">
+      <div class="flex justify-between items-center">
+        <span class="font-semibold text-slate-200">ปรับจูนสัญญาณ (Real-time Tuning)</span>
+        <button onclick="resetPeaks()" class="text-indigo-400 hover:underline">รีเซ็ตสเกล (R)</button>
+      </div>
+      <div>
+        <div class="flex justify-between mb-1"><span>ความไว (Sensitivity)</span><span id="valSens">1.2x</span></div>
+        <input type="range" id="sens" min="0.5" max="4" step="0.1" value="1.2" class="w-full accent-indigo-500">
+      </div>
+      <div>
+        <div class="flex justify-between mb-1"><span>ความนุ่มนวล (Smoothing / 2D-3D)</span><span id="valSmooth">0.20</span></div>
+        <input type="range" id="smooth" min="0.05" max="0.8" step="0.05" value="0.20" class="w-full accent-indigo-500">
+      </div>
+    </div>
+
+    <!-- 2-Axis Live Output & Mechanical Simulator -->
+    <div class="bg-slate-800/80 p-3 rounded-xl border border-slate-700 flex-1 flex flex-col justify-between gap-3">
+      <div class="text-xs font-semibold text-slate-200 flex justify-between">
+        <span>จำลองกลไก 2 แกน (370 Worm + Servo)</span>
+        <span id="speedBadge" class="text-emerald-400">Speed: 0%</span>
+      </div>
+
+      <!-- Visual Top-Down Actuator Canvas -->
+      <canvas id="mechCanvas" class="w-full h-48 bg-slate-950 rounded-lg border border-slate-800"></canvas>
+
+      <!-- Progress Bars -->
+      <div class="flex flex-col gap-2.5 text-xs">
+        <div>
+          <div class="flex justify-between text-slate-300 mb-0.5">
+            <span>1. แกนชักเข้า-ออก (370 Worm Gear)</span>
+            <span id="txtThrust" class="font-mono text-emerald-400">0.0 mm (0%)</span>
+          </div>
+          <div class="w-full h-3 bg-slate-950 rounded-full overflow-hidden">
+            <div id="barThrust" class="h-full bg-emerald-500 transition-all duration-75" style="width:0%"></div>
+          </div>
+        </div>
+        <div>
+          <div class="flex justify-between text-slate-300 mb-0.5">
+            <span>2. แกนบิดไป-กลับ (Servo 30°–150°)</span>
+            <span id="txtTwist" class="font-mono text-amber-400">90° (กลาง)</span>
+          </div>
+          <div class="w-full h-3 bg-slate-950 rounded-full overflow-hidden">
+            <div id="barTwist" class="h-full bg-amber-500 transition-all duration-75" style="width:50%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<script>
+const view = document.getElementById('view'), ctx = view.getContext('2d', { willReadFrequently: true });
+const mech = document.getElementById('mechCanvas'), mctx = mech.getContext('2d');
+const vid = document.getElementById('vid');
+const proc = document.createElement('canvas'), pctx = proc.getContext('2d', { willReadFrequently: true });
+proc.width = 64; proc.height = 64;
+
+let mode = 'sim', simType = 'full', paused = false, dragging = false;
+let axisDeg = 90, invert = false;
+let roi = { x: 0.34, y: 0.22, w: 0.32, h: 0.56 };
+let prevGray = null, rawPos = 0, rawTwist = 0;
+let maxPeak = 14, minPeak = -14;
+let outThrust = 0, outTwist = 90, outSpeed = 0;
+
+// UI & Hotkeys
+document.querySelectorAll('.sim-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.sim-btn').forEach(x => {
+      x.classList.remove('bg-indigo-600', 'font-medium');
+      x.classList.add('bg-slate-700');
+    });
+    btn.classList.remove('bg-slate-700');
+    btn.classList.add('bg-indigo-600', 'font-medium');
+    simType = btn.dataset.sim;
+    if (simType === 'side') setAxis(0, false);
+    else if (axisDeg === 0) setAxis(90, false);
+    resetPeaks();
+  });
+});
+
+document.getElementById('sens').oninput = e => document.getElementById('valSens').textContent = e.target.value + 'x';
+document.getElementById('smooth').oninput = e => document.getElementById('valSmooth').textContent = e.target.value;
+
+function setAxis(deg, inv) {
+  axisDeg = deg; invert = inv;
+  document.querySelectorAll('.ax-btn').forEach(b => b.classList.replace('bg-emerald-600','bg-slate-700'));
+  const id = deg === 90 ? 'ax90' : deg === 45 ? 'ax45' : inv ? 'ax180' : 'ax0';
+  document.getElementById(id)?.classList.replace('bg-slate-700','bg-emerald-600');
+  resetPeaks();
+}
+function toggleInvert() {
+  invert = !invert;
+  document.getElementById('btnInv').classList.toggle('bg-amber-600', invert);
+}
+function resetPeaks() { rawPos = 0; rawTwist = 0; maxPeak = 14; minPeak = -14; prevGray = null; }
+function togglePause(state) {
+  paused = state !== undefined ? state : !paused;
+  document.getElementById('pauseBadge').classList.toggle('hidden', !paused);
+}
+
+window.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (k === 'w' || e.key === 'ArrowUp') setAxis(90, false);
+  if (k === 'd' || e.key === 'ArrowRight') setAxis(0, false);
+  if (k === 'a' || e.key === 'ArrowLeft') setAxis(0, true);
+  if (k === 'q' || e.key === 'e') setAxis(45, false);
+  if (k === 'i') toggleInvert();
+  if (k === 'r') resetPeaks();
+  if (e.code === 'Space') { e.preventDefault(); togglePause(); }
+});
+
+// ROI Mouse Interaction
+view.addEventListener('mousedown', e => {
+  const r = view.getBoundingClientRect();
+  const mx = (e.clientX - r.left) / r.width, my = (e.clientY - r.top) / r.height;
+  if (e.button === 2) {
+    roi.x = Math.max(0, Math.min(1 - roi.w, mx - roi.w / 2));
+    roi.y = Math.max(0, Math.min(1 - roi.h, my - roi.h / 2));
+    resetPeaks(); return;
+  }
+  dragging = true; togglePause(true);
+  roi.ox = mx - roi.x; roi.oy = my - roi.y;
+});
+window.addEventListener('mousemove', e => {
+  if (!dragging) return;
+  const r = view.getBoundingClientRect();
+  const mx = (e.clientX - r.left) / r.width, my = (e.clientY - r.top) / r.height;
+  roi.x = Math.max(0, Math.min(1 - roi.w, mx - roi.ox));
+  roi.y = Math.max(0, Math.min(1 - roi.h, my - roi.oy));
+});
+window.addEventListener('mouseup', () => { if (dragging) { dragging = false; togglePause(false); resetPeaks(); } });
+view.addEventListener('contextmenu', e => e.preventDefault());
+view.addEventListener('wheel', e => {
+  e.preventDefault();
+  const d = e.deltaY > 0 ? -0.02 : 0.02;
+  roi.w = Math.max(0.1, Math.min(0.85, roi.w + d));
+  roi.h = Math.max(0.1, Math.min(0.85, roi.h + d));
+  roi.x = Math.min(1 - roi.w, roi.x); roi.y = Math.min(1 - roi.h, roi.y);
+});
+
+// Video Sources
+function setMode(m) {
+  mode = m; vid.pause();
+  document.getElementById('simBar').classList.toggle('hidden', m !== 'sim');
+  resetPeaks();
+}
+async function startScreen() {
+  try {
+    const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 60 } });
+    vid.srcObject = stream; await vid.play(); setMode('video');
+  } catch (err) {}
+}
+function loadVideo(e) {
+  const file = e.target.files[0]; if (!file) return;
+  vid.srcObject = null; vid.src = URL.createObjectURL(file); vid.play(); setMode('video');
+}
+
+// Built-in Motion Simulator (Continuous phase transitions without frame jumps)
+function drawSim(t) {
+  const W = view.width = 640, H = view.height = 360;
+  ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#334155'; ctx.lineWidth = 1;
+  for(let i=0; i<W; i+=40) { ctx.beginPath(); ctx.moveTo(i,0); ctx.lineTo(i,H); ctx.stroke(); }
+
+  let px = W/2, py = H/2 - 15, angle = 0;
+  if (simType === 'full') {
+    py = H/2 - 15 + Math.sin(t * 5) * 65;
+  } else if (simType === 'tip') {
+    // Seamless transition: 2 full strokes down to bottom, then rapid short strokes at bottom
+    const period = (Math.PI * 4) / 5; // exact duration for 2 full sine cycles
+    const u = t % (period + 2.0);
+    if (u < period) {
+      // Ends smoothly at u = period where -cos(5*u) = -1 -> py = H/2 + 50 (deepest point)
+      py = (H/2 - 15) - Math.cos(u * 5) * 65;
+    } else {
+      // Starts smoothly from py = H/2 + 50 and pulses rapidly near bottom
+      const fastT = u - period;
+      py = (H/2 + 50) - (1 - Math.cos(fastT * 18)) * 16;
+    }
+  } else if (simType === 'sway') {
+    py = H/2 - 15 + Math.sin(t * 5) * 50;
+    px = W/2 + Math.cos(t * 5) * 55;
+    angle = Math.cos(t * 5) * 0.5;
+  } else if (simType === 'side') {
+    px = W/2 + Math.sin(t * 6) * 75;
+  }
+
+  // Static Base Reference
+  ctx.fillStyle = '#475569';
+  ctx.beginPath(); ctx.arc(W/2, H/2 + 75, 55, 0, Math.PI*2); ctx.fill();
+
+  // Moving Target
+  ctx.save(); ctx.translate(px, py); ctx.rotate(angle);
+  const grad = ctx.createRadialGradient(-10, -10, 5, 0, 0, 48);
+  grad.addColorStop(0, '#f43f5e'); grad.addColorStop(1, '#881337');
+  ctx.fillStyle = grad;
+  ctx.beginPath(); ctx.roundRect(-42, -35, 84, 70, 24); ctx.fill();
+  ctx.strokeStyle = '#fda4af'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#ffe4e6';
+  ctx.beginPath(); ctx.arc(-18, 0, 5, 0, Math.PI*2); ctx.arc(18, 0, 5, 0, Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+
+// Accurate Normalized SAD Block-Matching + Scene-Cut Guard
+function trackDisplacement() {
+  const rx = roi.x * view.width, ry = roi.y * view.height, rw = roi.w * view.width, rh = roi.h * view.height;
+  pctx.drawImage(view, rx, ry, rw, rh, 0, 0, 64, 64);
+  const img = pctx.getImageData(0, 0, 64, 64).data;
+  const gray = new Float32Array(64 * 64);
+  for (let i = 0; i < gray.length; i++) gray[i] = img[i*4]*0.3 + img[i*4+1]*0.59 + img[i*4+2]*0.11;
+
+  if (!prevGray || paused) { prevGray = gray; return { dx: 0, dy: 0 }; }
+
+  let bestDx = 0, bestDy = 0, minSad = Infinity;
+  const R = 14, margin = 15;
+  const stride = R * 2 + 1;
+  const sadGrid = new Float32Array(stride * stride);
+  const samples = ((64 - margin * 2) / 2) ** 2;
+
+  for (let dy = -R; dy <= R; dy++) {
+    for (let dx = -R; dx <= R; dx++) {
+      let sad = 0;
+      for (let y = margin; y < 64 - margin; y += 2) {
+        const rowCurr = y * 64;
+        const rowPrev = (y - dy) * 64;
+        for (let x = margin; x < 64 - margin; x += 2) {
+          sad += Math.abs(gray[rowCurr + x] - prevGray[rowPrev + (x - dx)]);
+        }
+      }
+      if (dx !== 0 || dy !== 0) sad += 120;
+      sadGrid[(dy + R) * stride + (dx + R)] = sad;
+      if (sad < minSad) { minSad = sad; bestDx = dx; bestDy = dy; }
+    }
+  }
+
+  // Scene-cut / sudden jump guard: ignore single-frame jump if average pixel error is too high
+  prevGray = gray;
+  if (minSad / samples > 38) return { dx: 0, dy: 0 };
+
+  let subDx = bestDx, subDy = bestDy;
+  if (bestDx > -R && bestDx < R) {
+    const c = sadGrid[(bestDy + R)*stride + (bestDx + R)];
+    const l = sadGrid[(bestDy + R)*stride + (bestDx + R - 1)];
+    const r = sadGrid[(bestDy + R)*stride + (bestDx + R + 1)];
+    const denom = 2 * (l + r - 2*c);
+    if (Math.abs(denom) > 1e-3) subDx += Math.max(-0.5, Math.min(0.5, (l - r) / denom));
+  }
+  if (bestDy > -R && bestDy < R) {
+    const c = sadGrid[(bestDy + R)*stride + (bestDx + R)];
+    const u = sadGrid[(bestDy + R - 1)*stride + (bestDx + R)];
+    const d = sadGrid[(bestDy + R + 1)*stride + (bestDx + R)];
+    const denom = 2 * (u + d - 2*c);
+    if (Math.abs(denom) > 1e-3) subDy += Math.max(-0.5, Math.min(0.5, (u - d) / denom));
+  }
+
+  return { dx: subDx, dy: subDy };
+}
+
+// Draw 2-DOF Mechanical Preview
+function drawMech() {
+  const W = mech.width = mech.clientWidth, H = mech.height = mech.clientHeight;
+  mctx.clearRect(0, 0, W, H);
+  const cx = W / 2;
+  const strokePx = (outThrust / 100) * 75;
+  const baseY = H - 24, headY = baseY - 35 - strokePx;
+
+  mctx.fillStyle = '#334155';
+  mctx.beginPath(); mctx.roundRect(cx - 28, baseY - 14, 56, 26, 6); mctx.fill();
+  mctx.fillStyle = '#94a3b8'; mctx.font = '10px sans-serif'; mctx.textAlign = 'center';
+  mctx.fillText('370 BASE', cx, baseY + 3);
+
+  mctx.strokeStyle = '#10b981'; mctx.lineWidth = 8;
+  mctx.beginPath(); mctx.moveTo(cx, baseY - 14); mctx.lineTo(cx, headY); mctx.stroke();
+
+  mctx.save(); mctx.translate(cx, headY);
+  mctx.rotate((outTwist - 90) * Math.PI / 180);
+  mctx.fillStyle = '#f59e0b';
+  mctx.beginPath(); mctx.roundRect(-26, -13, 52, 26, 7); mctx.fill();
+  mctx.fillStyle = '#0f172a'; mctx.fillRect(-3, -13, 6, 11);
+  mctx.restore();
+}
+
+// Main Loop
+let lastT = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+
+  if (mode === 'sim') {
+    drawSim(now / 1000);
+  } else if (vid.readyState >= 2) {
+    view.width = vid.videoWidth || 640; view.height = vid.videoHeight || 360;
+    ctx.drawImage(vid, 0, 0, view.width, view.height);
+  }
+
+  const move = trackDisplacement();
+  const sens = parseFloat(document.getElementById('sens').value);
+  const smooth = parseFloat(document.getElementById('smooth').value);
+  const rad = axisDeg * Math.PI / 180;
+  const dir = invert ? -1 : 1;
+
+  const rawDx = Math.abs(move.dx) < 0.25 ? 0 : move.dx;
+  const rawDy = Math.abs(move.dy) < 0.25 ? 0 : move.dy;
+
+  const dThrust = (rawDx * Math.cos(rad) + rawDy * Math.sin(rad)) * sens * dir;
+  const dTwist = (-rawDx * Math.sin(rad) + rawDy * Math.cos(rad)) * sens;
+
+  if (!paused) {
+    rawPos = rawPos * 0.992 + dThrust;
+    if (rawPos > maxPeak) maxPeak = rawPos;
+    if (rawPos < minPeak) minPeak = rawPos;
+
+    const mid = (maxPeak + minPeak) * 0.5;
+    const halfSpan = Math.max(7, (maxPeak - minPeak) * 0.5 - 0.8 * dt);
+    maxPeak = Math.max(rawPos + 0.5, mid + halfSpan);
+    minPeak = Math.min(rawPos - 0.5, mid - halfSpan);
+
+    const span = Math.max(14, maxPeak - minPeak);
+    const targetThrust = Math.max(0, Math.min(100, ((rawPos - minPeak) / span) * 100));
+
+    rawTwist = Math.max(-60, Math.min(60, rawTwist * 0.93 + dTwist * 1.6));
+    const targetTwist = 90 + rawTwist;
+    const instSpeed = Math.min(100, Math.abs(dThrust) * 16);
+
+    const a = 1 - smooth;
+    outThrust += (targetThrust - outThrust) * a;
+    outTwist += (targetTwist - outTwist) * a;
+    outSpeed += (instSpeed - outSpeed) * 0.35;
+  }
+
+  // Draw ROI Overlay Box
+  const rx = roi.x * view.width, ry = roi.y * view.height, rw = roi.w * view.width, rh = roi.h * view.height;
+  ctx.strokeStyle = paused ? '#f59e0b' : '#10b981'; ctx.lineWidth = 3;
+  ctx.strokeRect(rx, ry, rw, rh);
+  const cx = rx + rw/2, cy = ry + rh/2, len = Math.min(rw, rh) * 0.35;
+  const ax = Math.cos(rad) * len * dir, ay = Math.sin(rad) * len * dir;
+  ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(cx - ax, cy - ay); ctx.lineTo(cx + ax, cy + ay); ctx.stroke();
+  ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(cx + ax, cy + ay, 4, 0, Math.PI*2); ctx.fill();
+
+  // Update UI & Mech
+  const mm = (outThrust * 0.3).toFixed(1);
+  document.getElementById('txtThrust').textContent = `${mm} mm (${Math.round(outThrust)}%)`;
+  document.getElementById('barThrust').style.width = `${outThrust}%`;
+  document.getElementById('txtTwist').textContent = `${Math.round(outTwist)}°`;
+  document.getElementById('barTwist').style.width = `${((outTwist - 30) / 120) * 100}%`;
+  document.getElementById('speedBadge').textContent = `Speed: ${Math.round(outSpeed)}%`;
+
+  drawMech();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
